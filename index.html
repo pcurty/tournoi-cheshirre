@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tournoi Brawlhalla – Cheshirre</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  // ================== CONFIGURATION ==================
+  // Colle ici les infos de ton projet Supabase (Project Settings > API).
+  // Laisse vide pour tester le site en « mode démo » (sauvegarde dans ton navigateur uniquement).
+  const SUPABASE_URL = "";
+  const SUPABASE_ANON_KEY = "";
+  // ===================================================
+</script>
+<style>
+  :root{
+    --bg:#0D0A24; --bg2:#17143F; --bg3:#2C2A78; --p:#B98CFF; --p2:#8A5CF6; --p3:#5B3BD6;
+    --gold:#F5C542; --amber:#F2A65A; --dark:#141B33; --text:#F4F0FF; --muted:#A9A3D6; --red:#F0506E;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{background:#0D0A24}
+  body{font-family:'Poppins',system-ui,sans-serif;color:var(--text);min-height:100vh;
+    background:radial-gradient(ellipse 80% 60% at 20% 0%,#2C2A78 0%,#17143F 45%,#0D0A24 100%) fixed;}
+  body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.5;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'><g fill='%23FFFFFF' fill-opacity='0.04'><path transform='translate(40,64) scale(0.9)' d='M0,-32 C-6,-25 -9,-22 -6,-19 C-4,-17 -1,-18 0,-20 C1,-18 4,-17 6,-19 C9,-22 6,-25 0,-32 Z M-1.5,-20 L-3,-15 L3,-15 L1.5,-20 Z'/><path transform='translate(120,144) scale(0.9)' d='M0,-32 C-6,-25 -9,-22 -6,-19 C-4,-17 -1,-18 0,-20 C1,-18 4,-17 6,-19 C9,-22 6,-25 0,-32 Z M-1.5,-20 L-3,-15 L3,-15 L1.5,-20 Z'/></g></svg>");}
+  main{position:relative;max-width:1400px;margin:0 auto;padding:28px 24px 60px}
+  button,input,textarea{font:inherit;color:inherit}
+  .hidden{display:none!important}
+
+  /* ---------- en-tête ---------- */
+  header{display:flex;align-items:center;gap:22px;flex-wrap:wrap;margin-bottom:28px}
+  header .cat{width:92px;height:92px;flex:none}
+  .titles h1{font-size:clamp(28px,4vw,46px);line-height:1.05;font-weight:700}
+  .titles h1 span{color:var(--p)}
+  .meta{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+  .pill{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;font-size:14px;font-weight:500;
+    background:rgba(13,10,36,.6);border:2px solid var(--p3)}
+  .pill.live{border-color:var(--p);color:var(--p)}
+  .pill.done{border-color:var(--gold);color:var(--gold)}
+  .pill i{width:9px;height:9px;border-radius:50%;background:currentColor}
+  .spacer{flex:1}
+  .btn{cursor:pointer;border:2px solid var(--p2);background:var(--bg2);border-radius:12px;padding:9px 16px;font-weight:700;font-size:14px;transition:.15s}
+  .btn:hover{background:var(--bg3)}
+  .btn.primary{background:var(--p2);border-color:var(--p2)}
+  .btn.primary:hover{background:var(--p3)}
+  .btn.danger{border-color:var(--red);color:var(--red)}
+  .btn.ghost{border-color:transparent;background:transparent;color:var(--muted);font-weight:500}
+
+  section.card{background:rgba(23,20,63,.75);border:3px solid var(--p3);border-radius:22px;padding:20px 22px;margin-bottom:24px;backdrop-filter:blur(4px)}
+  section.card h2{font-size:20px;font-weight:700;margin-bottom:14px;display:flex;align-items:center;gap:10px}
+  section.card h2 svg{width:18px;height:17px}
+
+  /* ---------- champion ---------- */
+  .champion{display:flex;align-items:center;gap:20px;border-color:var(--gold);background:linear-gradient(90deg,rgba(245,197,66,.16),rgba(23,20,63,.75) 60%)}
+  .champion svg{width:96px;height:96px;flex:none}
+  .champion small{color:var(--gold);letter-spacing:3px;font-weight:700;text-transform:uppercase;font-size:13px}
+  .champion b{display:block;font-size:clamp(26px,4vw,40px);line-height:1.1}
+
+  /* ---------- participants ---------- */
+  .players{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+  .player{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:rgba(13,10,36,.55);border:2px solid #2B2670;font-weight:500}
+  .player .n{width:28px;height:28px;flex:none;border-radius:8px;background:var(--p3);display:grid;place-items:center;font-size:13px;font-weight:700}
+  .player.out{opacity:.45;text-decoration:line-through}
+  .empty{color:var(--muted)}
+
+  /* ---------- bracket ---------- */
+  .bracket-wrap{overflow-x:auto;padding-bottom:6px}
+  .bracket{display:flex;gap:34px;min-width:max-content}
+  .round{display:flex;flex-direction:column;min-width:220px}
+  .round h3{font-size:13px;letter-spacing:2.5px;text-transform:uppercase;color:var(--muted);text-align:center;margin-bottom:12px;font-weight:700}
+  .matches{display:flex;flex-direction:column;justify-content:space-around;flex:1;gap:16px}
+  .match{position:relative;background:rgba(13,10,36,.8);border:2px solid #2B2670;border-radius:14px;overflow:visible}
+  .round:not(:last-child) .match::after{content:"";position:absolute;right:-36px;top:50%;width:34px;border-top:2px solid #3A3480}
+  .slot{display:flex;align-items:center;gap:8px;padding:9px 12px;min-height:40px}
+  .slot + .slot{border-top:1px solid #2B2670}
+  .slot .name{flex:1;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .slot .score{min-width:26px;text-align:center;font-weight:700;color:var(--muted)}
+  .slot.win{background:linear-gradient(90deg,rgba(138,92,246,.38),transparent)}
+  .slot.win .name{color:#fff;font-weight:700}
+  .slot.win .score{color:var(--p)}
+  .slot.lose .name{color:#7D77AE}
+  .slot.bye .name{color:#5D579A;font-style:italic}
+  .slot.tbd .name{color:#5D579A}
+  .match.final{border-color:var(--gold)}
+  body.admin .slot.pickable{cursor:pointer}
+  body.admin .slot.pickable:hover{background:rgba(185,140,255,.18)}
+  .score-in{width:42px;padding:3px 4px;border-radius:8px;border:2px solid #3A3480;background:var(--bg);text-align:center;font-weight:700}
+
+  /* ---------- admin ---------- */
+  .admin-only{display:none}
+  body.admin .admin-only{display:block}
+  .admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  @media (max-width:860px){.admin-grid{grid-template-columns:1fr}}
+  label.f{display:block;font-size:13px;color:var(--muted);margin:10px 0 6px;font-weight:500}
+  .in{width:100%;padding:10px 12px;border-radius:12px;border:2px solid #3A3480;background:var(--bg);outline:none}
+  .in:focus{border-color:var(--p)}
+  .edit-list{display:flex;flex-direction:column;gap:8px;max-height:420px;overflow:auto;padding-right:4px}
+  .edit-row{display:flex;gap:8px;align-items:center}
+  .edit-row .n{width:30px;text-align:center;color:var(--muted);font-weight:700}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+  .hint{font-size:13px;color:var(--muted);margin-top:8px}
+  .chk{display:flex;gap:8px;align-items:center;font-size:14px;margin-top:6px}
+  .signup{display:grid;grid-template-columns:2fr 1fr auto;gap:14px;align-items:end}
+  @media (max-width:640px){.signup{grid-template-columns:1fr}}
+  .elo{margin-left:auto;font-size:12px;font-weight:700;color:var(--p);background:rgba(138,92,246,.18);border-radius:8px;padding:2px 8px;white-space:nowrap}
+  .slot .elo{margin-left:0}
+  .ok{color:#7CE3A8}
+  .edit-row .in.elo-in{width:80px;flex:none}
+  .btn.small{padding:6px 10px;font-size:13px}
+
+  /* ---------- connexion ---------- */
+  .modal{position:fixed;inset:0;background:rgba(5,4,15,.7);display:grid;place-items:center;z-index:10}
+  .modal .box{width:min(380px,92vw);background:var(--bg2);border:3px solid var(--p2);border-radius:20px;padding:24px}
+  .modal h3{margin-bottom:8px}
+  .err{color:var(--red);font-size:13px;margin-top:8px;min-height:18px}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--p3);padding:10px 18px;border-radius:12px;font-weight:500;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:20}
+  .toast.show{opacity:1}
+  .demo{background:var(--amber);color:#2A1500;font-weight:700;font-size:13px;text-align:center;padding:6px}
+  footer{margin-top:30px;text-align:center;color:#5D579A;font-size:13px}
+  footer button{color:#5D579A}
+
+  /* ---------- mode OBS (?obs=1) : juste le bracket, fond transparent ---------- */
+  body.obs{background:transparent}
+  body.obs::before, body.obs header, body.obs #participants, body.obs footer, body.obs .admin-only, body.obs .demo, body.obs #signupCard, body.obs #signupClosed{display:none!important}
+  body.obs section.card{background:rgba(13,10,36,.82)}
+</style>
+</head>
+<body>
+<div id="demoBar" class="demo hidden">MODE DÉMO : rien n'est en ligne, les changements restent dans ce navigateur. Configure Supabase pour publier le tournoi (voir LISEZ-MOI).</div>
+<main>
+  <header>
+    <svg class="cat" viewBox="-51 -62 102 102" aria-hidden="true">
+      <path d="M-40,-18 L-34,-58 L-10,-36 Z" fill="#33457D" stroke="#141B33" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M40,-18 L34,-58 L10,-36 Z" fill="#33457D" stroke="#141B33" stroke-width="3" stroke-linejoin="round"/>
+      <ellipse cx="0" cy="0" rx="44" ry="38" fill="#33457D" stroke="#141B33" stroke-width="3"/>
+      <path d="M-32,-27 L-30,-49 L-17,-35 Z" fill="#F2A65A"/><path d="M32,-27 L30,-49 L17,-35 Z" fill="#F2A65A"/>
+      <path d="M0,-32 C-6,-25 -9,-22 -6,-19 C-4,-17 -1,-18 0,-20 C1,-18 4,-17 6,-19 C9,-22 6,-25 0,-32 Z M-1.5,-20 L-3,-15 L3,-15 L1.5,-20 Z" fill="#F2A65A"/>
+      <ellipse cx="-17" cy="-8" rx="8" ry="9" fill="#F5C542"/><ellipse cx="-17" cy="-8" rx="2" ry="7" fill="#141B33"/>
+      <ellipse cx="17" cy="-8" rx="8" ry="9" fill="#F5C542"/><ellipse cx="17" cy="-8" rx="2" ry="7" fill="#141B33"/>
+      <path d="M-32,4 Q0,20 32,4 Q0,42 -32,4 Z" fill="#fff" stroke="#141B33" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M-16,10.5 L-16,18 M0,12.5 L0,22.5 M16,10.5 L16,18" stroke="#141B33" stroke-width="2.2"/>
+    </svg>
+    <div class="titles">
+      <h1 id="title">Tournoi <span>Brawlhalla</span></h1>
+      <div class="meta">
+        <span class="pill" id="statusPill"><i></i><span id="statusText">Inscriptions</span></span>
+        <span class="pill" id="datePill">📅 <span id="dateText">Date à venir</span></span>
+        <span class="pill">👥 <span id="countText">0 joueur</span></span>
+      </div>
+    </div>
+    <div class="spacer"></div>
+    <div id="adminBadge" class="admin-only"><span class="pill done">Mode admin</span></div>
+  </header>
+
+  <section class="card champion hidden" id="champion">
+    <svg viewBox="-51 -76 102 116" aria-hidden="true">
+      <g transform="translate(0,-48) scale(1.3)"><path d="M-13,6 L-15,-8 L-7,-1 L0,-11 L7,-1 L15,-8 L13,6 Z" fill="#F5C542" stroke="#141B33" stroke-width="2.4" stroke-linejoin="round"/><circle cx="0" cy="1" r="2.8" fill="#E8456B" stroke="#141B33" stroke-width="1"/></g>
+      <g transform="translate(0,4) scale(.85)">
+        <path d="M-40,-18 L-34,-58 L-10,-36 Z" fill="#33457D" stroke="#141B33" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M40,-18 L34,-58 L10,-36 Z" fill="#33457D" stroke="#141B33" stroke-width="3" stroke-linejoin="round"/>
+        <ellipse cx="0" cy="0" rx="44" ry="38" fill="#33457D" stroke="#141B33" stroke-width="3"/>
+        <path d="M-26,-5 Q-17,-17 -8,-5 M8,-5 Q17,-17 26,-5" stroke="#F5C542" stroke-width="5" fill="none" stroke-linecap="round"/>
+        <path d="M-32,4 Q0,20 32,4 Q0,42 -32,4 Z" fill="#fff" stroke="#141B33" stroke-width="3" stroke-linejoin="round"/>
+      </g>
+    </svg>
+    <div><small>Champion du tournoi</small><b id="championName"></b></div>
+  </section>
+
+  <!-- ========== PANNEAU ADMIN ========== -->
+  <section class="card admin-only" id="adminPanel">
+    <h2>⚙️ Gestion du tournoi</h2>
+    <div class="admin-grid">
+      <div>
+        <label class="f" for="inTitle">Nom du tournoi</label>
+        <input class="in" id="inTitle" maxlength="60" placeholder="Tournoi Brawlhalla">
+        <label class="f" for="inDate">Date et heure (texte libre)</label>
+        <input class="in" id="inDate" maxlength="60" placeholder="Samedi 20 décembre, 20h">
+        <label class="f">Statut</label>
+        <div class="row" style="margin-top:0">
+          <button class="btn" data-status="inscriptions">Inscriptions</button>
+          <button class="btn" data-status="en_cours">En cours</button>
+          <button class="btn" data-status="termine">Terminé</button>
+        </div>
+        <label class="f">Placement dans le bracket</label>
+        <label class="chk"><input type="radio" name="seed" value="elo" checked> Selon l'élo (les meilleurs ne se croisent qu'à la fin)</label>
+        <label class="chk"><input type="radio" name="seed" value="hasard"> Au hasard</label>
+        <div class="row">
+          <button class="btn primary" id="btnGenerate">Générer le bracket</button>
+          <button class="btn" id="btnResetResults">Effacer les résultats</button>
+          <button class="btn danger" id="btnClearBracket">Supprimer le bracket</button>
+        </div>
+        <p class="hint">Dans le bracket, clique sur un joueur pour le désigner gagnant du match (reclique pour annuler). Les scores sont facultatifs.</p>
+      </div>
+      <div>
+        <label class="f">Inscriptions en attente <span id="pendingCount"></span></label>
+        <div class="edit-list" id="pendingList" style="max-height:260px"></div>
+        <label class="f">Participants validés <span id="editCount"></span></label>
+        <div class="edit-list" id="editList"></div>
+        <div class="row">
+          <input class="in" id="inNewPlayer" maxlength="32" placeholder="Pseudo du joueur" style="flex:1;min-width:140px">
+          <input class="in" id="inNewElo" type="number" min="0" max="4000" placeholder="Élo" style="width:90px">
+          <button class="btn primary" id="btnAdd">Ajouter</button>
+        </div>
+        <p class="hint">Renommer un joueur le met à jour partout, même dans le bracket déjà généré.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== INSCRIPTION PUBLIQUE ========== -->
+  <section class="card" id="signupCard">
+    <h2>✍️ S'inscrire au tournoi</h2>
+    <form id="signupForm" class="signup">
+      <div><label class="f" for="inPseudo">Pseudo Brawlhalla</label>
+        <input class="in" id="inPseudo" maxlength="32" minlength="2" required placeholder="Ton pseudo en jeu"></div>
+      <div><label class="f" for="inElo">Élo (ranked 1v1)</label>
+        <input class="in" id="inElo" type="number" min="0" max="4000" required placeholder="ex : 1450"></div>
+      <div class="signup-btn"><button class="btn primary" type="submit">Je m'inscris</button></div>
+    </form>
+    <p class="hint" id="signupMsg">Ton inscription sera validée par l'équipe avant le début du tournoi.</p>
+    <div id="pendingPublic" class="hint"></div>
+  </section>
+  <section class="card hidden" id="signupClosed"><h2>🔒 Inscriptions fermées</h2><p class="hint">Le tournoi a commencé : suis le bracket ci-dessous.</p></section>
+
+  <section class="card" id="participants">
+    <h2><svg viewBox="-12 -34 24 22"><path d="M0,-32 C-6,-25 -9,-22 -6,-19 C-4,-17 -1,-18 0,-20 C1,-18 4,-17 6,-19 C9,-22 6,-25 0,-32 Z M-1.5,-20 L-3,-15 L3,-15 L1.5,-20 Z" fill="#B98CFF"/></svg>Participants</h2>
+    <div class="players" id="playerGrid"></div>
+  </section>
+
+  <section class="card" id="bracketCard">
+    <h2><svg viewBox="-12 -34 24 22"><path d="M0,-32 C-6,-25 -9,-22 -6,-19 C-4,-17 -1,-18 0,-20 C1,-18 4,-17 6,-19 C9,-22 6,-25 0,-32 Z M-1.5,-20 L-3,-15 L3,-15 L1.5,-20 Z" fill="#B98CFF"/></svg>Bracket</h2>
+    <div class="bracket-wrap"><div class="bracket" id="bracket"></div></div>
+    <p class="empty" id="bracketEmpty">Le bracket sera affiché ici dès que le tournoi commencera.</p>
+  </section>
+
+  <footer>
+    twitch.tv/cheshirre · la page se met à jour toute seule ·
+    <button class="btn ghost" id="btnLogin">Connexion admin</button>
+    <button class="btn ghost hidden" id="btnLogout">Se déconnecter</button>
+  </footer>
+</main>
+
+<div class="modal hidden" id="loginModal">
+  <form class="box" id="loginForm">
+    <h3>Connexion admin</h3>
+    <p class="hint">Réservé au streamer et au modérateur.</p>
+    <label class="f" for="inEmail">E-mail</label>
+    <input class="in" id="inEmail" type="email" autocomplete="username" required>
+    <label class="f" for="inPass">Mot de passe</label>
+    <input class="in" id="inPass" type="password" autocomplete="current-password" required>
+    <div class="err" id="loginErr"></div>
+    <div class="row">
+      <button class="btn primary" type="submit">Se connecter</button>
+      <button class="btn ghost" type="button" id="btnCancelLogin">Annuler</button>
+    </div>
+  </form>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  // ---------- outils ----------
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const uid = () => Math.random().toString(36).slice(2, 10);
+  const params = new URLSearchParams(location.search);
+  if (params.has("obs")) document.body.classList.add("obs");
+  let toastT;
+  const toast = (msg) => { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 2200); };
+
+  const EMPTY = () => ({ titre: "Tournoi Brawlhalla", date: "", statut: "inscriptions", joueurs: [], rounds: [] });
+  let state = EMPTY();
+  let isAdmin = false;
+
+  // ---------- stockage : Supabase (en ligne) ou navigateur (démo) ----------
+  const DEMO = !SUPABASE_URL || !SUPABASE_ANON_KEY || !window.supabase;
+  const sb = DEMO ? null : window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  const store = {
+    async load() {
+      if (DEMO) { try { return JSON.parse(localStorage.getItem("cheshirre_tournoi")) || null; } catch { return null; } }
+      const { data, error } = await sb.from("tournoi").select("data").eq("id", 1).single();
+      if (error) { console.error(error); return null; }
+      return data && data.data && data.data.joueurs ? data.data : null;
+    },
+    async save(s) {
+      if (DEMO) { try { localStorage.setItem("cheshirre_tournoi", JSON.stringify(s)); } catch {} return true; }
+      const { error } = await sb.from("tournoi").update({ data: s, updated_at: new Date().toISOString() }).eq("id", 1);
+      if (error) { console.error(error); toast("Enregistrement refusé : es-tu bien connecté en admin ?"); return false; }
+      return true;
+    },
+    // --- inscriptions publiques ---
+    async listInscriptions() {
+      if (DEMO) { try { return JSON.parse(localStorage.getItem("cheshirre_inscriptions")) || []; } catch { return []; } }
+      const { data, error } = await sb.from("inscriptions").select("id,pseudo,elo,statut,created_at").order("created_at");
+      if (error) { console.error(error); return []; }
+      return data;
+    },
+    async addInscription(pseudo, elo) {
+      if (DEMO) {
+        const l = await store.listInscriptions();
+        if (l.some((x) => x.pseudo.toLowerCase() === pseudo.toLowerCase() && x.statut !== "refuse")) return "doublon";
+        l.push({ id: uid(), pseudo, elo, statut: "en_attente", created_at: new Date().toISOString() });
+        localStorage.setItem("cheshirre_inscriptions", JSON.stringify(l)); return "ok";
+      }
+      const { error } = await sb.from("inscriptions").insert({ pseudo, elo });
+      if (!error) return "ok";
+      if (error.code === "23505") return "doublon";
+      console.error(error); return "refus";
+    },
+    async setInscription(id, statut) {
+      if (DEMO) {
+        const l = await store.listInscriptions(); const x = l.find((i) => i.id === id); if (x) x.statut = statut;
+        localStorage.setItem("cheshirre_inscriptions", JSON.stringify(l)); return true;
+      }
+      const { error } = await sb.from("inscriptions").update({ statut }).eq("id", id);
+      if (error) { console.error(error); toast("Action refusée"); return false; }
+      return true;
+    },
+    subscribeInscriptions(cb) {
+      if (DEMO) { window.addEventListener("storage", (e) => { if (e.key === "cheshirre_inscriptions") cb(); }); return; }
+      sb.channel("inscriptions-live")
+        .on("postgres_changes", { event: "*", schema: "public", table: "inscriptions" }, () => cb())
+        .subscribe();
+      setInterval(cb, 30000);
+    },
+    subscribe(cb) {
+      if (DEMO) { window.addEventListener("storage", (e) => { if (e.key === "cheshirre_tournoi") cb(JSON.parse(e.newValue)); }); return; }
+      sb.channel("tournoi-live")
+        .on("postgres_changes", { event: "UPDATE", schema: "public", table: "tournoi" }, (p) => { if (p.new && p.new.data) cb(p.new.data); })
+        .subscribe();
+      setInterval(async () => { const s = await store.load(); if (s) cb(s); }, 30000); // filet de sécurité
+    }
+  };
+
+  // ---------- bracket : génération et calcul ----------
+  function seedOrder(size) {               // ordre classique : 1 contre le dernier, etc.
+    let o = [1];
+    while (o.length < size) { const n = o.length * 2 + 1; o = o.flatMap((s) => [s, n - s]); }
+    return o;
+  }
+  function generate(mode) {
+    const ids = state.joueurs.map((j) => j.id);
+    const shuffle = mode === "hasard";
+    if (!shuffle) { const elo = (id) => +((state.joueurs.find((j) => j.id === id) || {}).elo) || 0; ids.sort((x, y) => elo(y) - elo(x)); }
+    if (shuffle) for (let i = ids.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [ids[i], ids[k]] = [ids[k], ids[i]]; }
+    let size = 2; while (size < ids.length) size *= 2;
+    const order = seedOrder(size).map((s) => ids[s - 1] ?? null);
+    const rounds = [];
+    const first = [];
+    for (let i = 0; i < size; i += 2) first.push({ a: order[i], b: order[i + 1], w: null, sa: "", sb: "" });
+    rounds.push(first);
+    for (let n = size / 4; n >= 1; n /= 2) rounds.push(Array.from({ length: n }, () => ({ a: null, b: null, w: null, sa: "", sb: "" })));
+    state.rounds = rounds;
+    rebuild();
+  }
+  // recalcule tout le bracket à partir du 1er tour et des gagnants enregistrés
+  function rebuild() {
+    const R = state.rounds; if (!R.length) return;
+    const exists = new Set(state.joueurs.map((j) => j.id));
+    for (let r = 0; r < R.length; r++) {
+      R[r].forEach((m, i) => {
+        if (r > 0) { const p = R[r - 1]; m.a = p[2 * i].w; m.b = p[2 * i + 1].w; }
+        if (m.a && !exists.has(m.a)) m.a = null;
+        if (m.b && !exists.has(m.b)) m.b = null;
+        const byeA = r === 0 && !m.a, byeB = r === 0 && !m.b;
+        if (byeA && m.b) m.w = m.b;                 // passe directement (adversaire absent)
+        else if (byeB && m.a) m.w = m.a;
+        else if (m.w && m.w !== m.a && m.w !== m.b) m.w = null;
+        if (!m.a || !m.b) { if (!(r === 0 && (byeA || byeB))) m.w = null; }
+      });
+    }
+  }
+  function setWinner(r, i, pid) {
+    const m = state.rounds[r][i];
+    if (!m.a || !m.b) return;
+    m.w = m.w === pid ? null : pid;
+    rebuild();
+    const R = state.rounds, f = R[R.length - 1][0];
+    if (f.w && state.statut !== "termine") { state.statut = "termine"; toast("Finale terminée : bravo au champion !"); }
+    else if (!f.w && state.statut === "termine") state.statut = "en_cours";
+    commit();
+  }
+
+  // ---------- affichage ----------
+  const nameOf = (id) => (state.joueurs.find((j) => j.id === id) || {}).nom || "";
+  function roundName(r, total) {
+    const fromEnd = total - 1 - r;
+    return ["Finale", "Demi-finales", "Quarts de finale", "Huitièmes", "16es de finale", "32es de finale"][fromEnd] || `Tour ${r + 1}`;
+  }
+  function render() {
+    $("title").replaceChildren();
+    const words = (state.titre || "Tournoi Brawlhalla").trim().split(" ");
+    const last = words.length > 1 ? words.pop() : null;
+    $("title").append(document.createTextNode(words.join(" ") + (last ? " " : "")));
+    if (last) $("title").append(el("span", null, last));
+    document.title = (state.titre || "Tournoi") + " – Cheshirre";
+    const st = { inscriptions: ["Inscriptions", ""], en_cours: ["En cours", "live"], termine: ["Terminé", "done"] }[state.statut] || ["Inscriptions", ""];
+    $("statusText").textContent = st[0]; $("statusPill").className = "pill " + st[1];
+    $("dateText").textContent = state.date || "Date à venir";
+    const n = state.joueurs.length;
+    $("countText").textContent = n + (n > 1 ? " joueurs" : " joueur");
+
+    // participants
+    const eliminated = new Set();
+    state.rounds.forEach((round) => round.forEach((m) => { if (m.w && m.a && m.b) eliminated.add(m.w === m.a ? m.b : m.a); }));
+    const grid = $("playerGrid"); grid.replaceChildren();
+    if (!n) { const p0 = el("p", "empty", "Aucun participant pour l'instant."); p0.style.gridColumn = "1 / -1"; grid.append(p0); }
+    [...state.joueurs].sort((x, y) => (+y.elo || 0) - (+x.elo || 0)).forEach((j, k) => {
+      const d = el("div", "player" + (eliminated.has(j.id) ? " out" : ""));
+      d.append(el("span", "n", String(k + 1)), el("span", null, j.nom));
+      if (j.elo) d.append(el("span", "elo", j.elo + " élo"));
+      grid.append(d);
+    });
+
+    // bracket
+    const B = $("bracket"); B.replaceChildren();
+    $("bracketEmpty").classList.toggle("hidden", state.rounds.length > 0);
+    const total = state.rounds.length;
+    state.rounds.forEach((round, r) => {
+      const col = el("div", "round");
+      col.append(el("h3", null, roundName(r, total)));
+      const list = el("div", "matches");
+      round.forEach((m, i) => {
+        const box = el("div", "match" + (r === total - 1 ? " final" : ""));
+        [["a", "sa"], ["b", "sb"]].forEach(([side, sk]) => {
+          const pid = m[side];
+          const s = el("div", "slot");
+          const isBye = r === 0 && !pid;
+          if (isBye) s.classList.add("bye"); else if (!pid) s.classList.add("tbd");
+          if (pid && m.w) s.classList.add(m.w === pid ? "win" : "lose");
+          s.append(el("span", "name", pid ? nameOf(pid) : isBye ? "— exempt —" : "À déterminer"));
+          if (isAdmin && pid && m.a && m.b) {
+            s.classList.add("pickable");
+            s.title = "Clique pour désigner le gagnant";
+            s.addEventListener("click", (e) => { if (e.target.tagName !== "INPUT") setWinner(r, i, pid); });
+            const inp = el("input", "score-in"); inp.value = m[sk] || ""; inp.maxLength = 3; inp.placeholder = "-";
+            inp.addEventListener("change", () => { m[sk] = inp.value.trim(); commit(); });
+            s.append(inp);
+          } else {
+            s.append(el("span", "score", m[sk] || ""));
+          }
+          box.append(s);
+        });
+        list.append(box);
+      });
+      col.append(list); B.append(col);
+    });
+
+    // champion
+    const final = state.rounds.length ? state.rounds[total - 1][0] : null;
+    $("champion").classList.toggle("hidden", !(final && final.w));
+    if (final && final.w) $("championName").textContent = nameOf(final.w);
+
+    const open = state.statut === "inscriptions";
+    $("signupCard").classList.toggle("hidden", !open);
+    $("signupClosed").classList.toggle("hidden", open || state.statut === "termine");
+    renderPending();
+    renderAdmin();
+  }
+
+  // ---------- inscriptions ----------
+  let inscriptions = [];
+  async function refreshInscriptions() { inscriptions = await store.listInscriptions(); renderPending(); }
+  function renderPending() {
+    const waiting = inscriptions.filter((i) => i.statut === "en_attente");
+    const pub = $("pendingPublic"); pub.replaceChildren();
+    if (waiting.length) pub.textContent = `En attente de validation : ${waiting.map((w) => w.pseudo).join(", ")}`;
+    if (!isAdmin) return;
+    $("pendingCount").textContent = `(${waiting.length})`;
+    const list = $("pendingList"); list.replaceChildren();
+    if (!waiting.length) list.append(el("p", "hint", "Aucune inscription en attente."));
+    waiting.forEach((ins) => {
+      const row = el("div", "edit-row");
+      const name = el("span", null, ins.pseudo); name.style.flex = "1"; name.style.fontWeight = "500";
+      const ok = el("button", "btn primary small", "✓ Valider");
+      ok.addEventListener("click", async () => {
+        if (state.joueurs.some((j) => j.nom.toLowerCase() === ins.pseudo.toLowerCase())) { toast("Déjà dans les participants"); }
+        else { state.joueurs.push({ id: "i_" + ins.id, nom: ins.pseudo, elo: ins.elo }); commit(); }
+        await store.setInscription(ins.id, "valide"); refreshInscriptions();
+      });
+      const no = el("button", "btn danger small", "✕");
+      no.title = "Refuser";
+      no.addEventListener("click", async () => { await store.setInscription(ins.id, "refuse"); refreshInscriptions(); });
+      row.append(name, el("span", "elo", (ins.elo ?? "?") + " élo"), ok, no);
+      list.append(row);
+    });
+  }
+  $("signupForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const pseudo = $("inPseudo").value.trim(), elo = parseInt($("inElo").value, 10);
+    const msg = $("signupMsg"); msg.className = "hint";
+    if (pseudo.length < 2 || isNaN(elo) || elo < 0 || elo > 4000) { msg.textContent = "Vérifie ton pseudo et ton élo (entre 0 et 4000)."; return; }
+    if (state.joueurs.some((j) => j.nom.toLowerCase() === pseudo.toLowerCase())) { msg.textContent = "Ce pseudo est déjà inscrit."; return; }
+    const r = await store.addInscription(pseudo, elo);
+    if (r === "ok") { msg.textContent = `Merci ${pseudo} ! Ton inscription est en attente de validation.`; msg.className = "hint ok"; $("signupForm").reset(); refreshInscriptions(); }
+    else if (r === "doublon") msg.textContent = "Ce pseudo est déjà inscrit ou en attente.";
+    else msg.textContent = "Inscription impossible pour le moment (inscriptions fermées ?).";
+  });
+
+  // ---------- panneau admin ----------
+  function renderAdmin() {
+    if (!isAdmin) return;
+    if (document.activeElement !== $("inTitle")) $("inTitle").value = state.titre || "";
+    if (document.activeElement !== $("inDate")) $("inDate").value = state.date || "";
+    document.querySelectorAll("[data-status]").forEach((b) => b.classList.toggle("primary", b.dataset.status === state.statut));
+    const list = $("editList");
+    if (list.contains(document.activeElement)) return;   // ne pas casser la saisie en cours
+    list.replaceChildren();
+    $("editCount").textContent = `(${state.joueurs.length})`;
+    state.joueurs.forEach((j, k) => {
+      const row = el("div", "edit-row");
+      const inp = el("input", "in"); inp.value = j.nom; inp.maxLength = 32;
+      inp.addEventListener("change", () => { const v = inp.value.trim(); if (v) { j.nom = v; commit(); } else inp.value = j.nom; });
+      const eloIn = el("input", "in elo-in"); eloIn.type = "number"; eloIn.min = 0; eloIn.max = 4000; eloIn.placeholder = "élo"; eloIn.value = j.elo ?? "";
+      eloIn.addEventListener("change", () => { const v = parseInt(eloIn.value, 10); j.elo = isNaN(v) ? null : v; commit(); });
+      const del = el("button", "btn danger", "✕"); del.title = "Retirer ce joueur";
+      del.addEventListener("click", () => {
+        if (state.rounds.length && !confirm(`Retirer ${j.nom} ? Il disparaîtra aussi du bracket.`)) return;
+        state.joueurs = state.joueurs.filter((x) => x.id !== j.id); rebuild(); commit();
+      });
+      row.append(el("span", "n", String(k + 1)), inp, eloIn, del);
+      list.append(row);
+    });
+  }
+  function addPlayer() {
+    const v = $("inNewPlayer").value.trim(); if (!v) return;
+    if (state.joueurs.some((j) => j.nom.toLowerCase() === v.toLowerCase())) { toast("Ce pseudo est déjà inscrit"); return; }
+    const e = parseInt($("inNewElo").value, 10);
+    state.joueurs.push({ id: uid(), nom: v, elo: isNaN(e) ? null : e }); $("inNewPlayer").value = ""; $("inNewElo").value = "";
+    if (state.rounds.length) toast("Joueur ajouté. Regénère le bracket pour l'y placer.");
+    commit(); $("inNewPlayer").focus();
+  }
+
+  let saving = Promise.resolve();
+  function commit() { render(); const snap = JSON.parse(JSON.stringify(state)); saving = saving.then(() => store.save(snap)); }
+
+  // ---------- connexion ----------
+  async function refreshAdmin() {
+    if (DEMO) { isAdmin = !params.has("vue"); }
+    else {
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session) isAdmin = false;
+      else { const { data, error } = await sb.rpc("is_admin"); isAdmin = !error && data === true; }
+    }
+    document.body.classList.toggle("admin", isAdmin && !document.body.classList.contains("obs"));
+    $("btnLogin").classList.toggle("hidden", isAdmin || DEMO);
+    $("btnLogout").classList.toggle("hidden", !isAdmin || DEMO);
+    render();
+  }
+
+  // ---------- événements ----------
+  $("btnAdd").onclick = addPlayer;
+  $("inNewPlayer").addEventListener("keydown", (e) => { if (e.key === "Enter") addPlayer(); });
+  $("inTitle").addEventListener("change", (e) => { state.titre = e.target.value.trim() || "Tournoi Brawlhalla"; commit(); });
+  $("inDate").addEventListener("change", (e) => { state.date = e.target.value.trim(); commit(); });
+  document.querySelectorAll("[data-status]").forEach((b) => b.addEventListener("click", () => { state.statut = b.dataset.status; commit(); }));
+  $("btnGenerate").onclick = () => {
+    if (state.joueurs.length < 2) { toast("Il faut au moins 2 joueurs"); return; }
+    const played = state.rounds.some((r) => r.some((m) => m.w && m.a && m.b));
+    if (played && !confirm("Des résultats existent déjà. Regénérer le bracket les effacera. Continuer ?")) return;
+    generate((document.querySelector('input[name="seed"]:checked') || {}).value || "elo");
+    if (state.statut === "inscriptions") state.statut = "en_cours";
+    commit(); toast("Bracket généré");
+  };
+  $("btnResetResults").onclick = () => {
+    if (!confirm("Effacer tous les résultats et scores ?")) return;
+    state.rounds.forEach((r) => r.forEach((m) => { m.w = null; m.sa = ""; m.sb = ""; })); rebuild(); commit();
+  };
+  $("btnClearBracket").onclick = () => { if (confirm("Supprimer le bracket ? Les participants sont conservés.")) { state.rounds = []; commit(); } };
+  $("btnLogin").onclick = () => { $("loginModal").classList.remove("hidden"); $("inEmail").focus(); };
+  $("btnCancelLogin").onclick = () => $("loginModal").classList.add("hidden");
+  $("btnLogout").onclick = async () => { await sb.auth.signOut(); refreshAdmin(); toast("Déconnecté"); };
+  $("loginForm").addEventListener("submit", async (e) => {
+    e.preventDefault(); $("loginErr").textContent = "";
+    const { error } = await sb.auth.signInWithPassword({ email: $("inEmail").value.trim(), password: $("inPass").value });
+    if (error) { $("loginErr").textContent = "E-mail ou mot de passe incorrect."; return; }
+    $("inPass").value = ""; $("loginModal").classList.add("hidden");
+    await refreshAdmin();
+    toast(isAdmin ? "Connecté en admin" : "Ce compte n'est pas admin du tournoi");
+  });
+
+  // ---------- démarrage ----------
+  (async () => {
+    $("demoBar").classList.toggle("hidden", !DEMO || document.body.classList.contains("obs"));
+    const s = await store.load(); if (s) state = Object.assign(EMPTY(), s);
+    await refreshAdmin();
+    await refreshInscriptions();
+    store.subscribeInscriptions(refreshInscriptions);
+    store.subscribe((s2) => {
+      if (!s2) return;
+      state = Object.assign(EMPTY(), s2);
+      render();
+    });
+    if (!DEMO) sb.auth.onAuthStateChange(() => refreshAdmin());
+  })();
+})();
+</script>
+</body>
+</html>
