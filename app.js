@@ -19,7 +19,7 @@
   const EMPTY = () => ({ titre: "Tournoi Brawlhalla", date: "", statut: "inscriptions", joueurs: [], equipes: [], rounds: [], live: null, mode: "1v1", bo: 3 });
 
   // ---------- rangs Brawlhalla (ranked 1v1) ----------
-  const RANKS = [[2000, "Diamant", "diamond"], [1680, "Platine", "plat"], [1390, "Or", "gold"], [1130, "Argent", "silver"], [910, "Bronze", "bronze"], [0, "Étain", "tin"]];
+  const RANKS = [[2400, "Valhallan", "valh"], [2000, "Diamant", "diamond"], [1680, "Platine", "plat"], [1390, "Or", "gold"], [1130, "Argent", "silver"], [910, "Bronze", "bronze"], [0, "Étain", "tin"]];
   const rankOf = (elo) => { if (elo === null || elo === undefined || elo === "") return null; const v = +elo; return isNaN(v) ? null : RANKS.find((r) => v >= r[0]); };
   const rankBadge = (elo) => { const r = rankOf(elo); if (!r) return null; const b = el("span", "rank r-" + r[2], r[1]); b.title = `${r[1]} · ${elo} élo`; return b; };
   const DISCORD_RE = /^[a-z0-9_.]{2,32}$/;
@@ -351,12 +351,21 @@
     d.append(el("span", "n", String(k)), pw, tags);
     return d;
   }
+  // classement en direct : les joueurs encore en lice d'abord (les plus avancés en tête), les éliminés à la fin
+  function standingKey() {
+    const reach = {}, R = state.rounds, out = eliminatedSet();
+    R.forEach((round, r) => round.forEach((m) => { [m.a, m.b].forEach((id) => { if (id) reach[id] = Math.max(reach[id] ?? -1, r); }); }));
+    const f = R.length ? R[R.length - 1][0] : null; if (f && f.w) reach[f.w] = R.length;
+    return (id, elo) => [out.has(id) ? 1 : 0, -(reach[id] ?? -1), -(+elo || 0)];
+  }
+  const cmpKeys = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i]; return 0; };
   function renderParticipants() {
     const team = isTeam(), out = eliminatedSet(), placed = placedSet();
     const teamOfPlayer = {}; (state.equipes || []).forEach((t, k) => t.membres.forEach((pid) => { teamOfPlayer[pid] = { t, k }; }));
     const grid = $("playerGrid"); grid.replaceChildren();
     if (!state.joueurs.length) { const p0 = el("p", "empty", "Aucun participant pour l'instant."); p0.style.gridColumn = "1 / -1"; grid.append(p0); }
-    [...state.joueurs].sort((x, y) => (+y.elo || 0) - (+x.elo || 0)).forEach((j, k) => {
+    const key = standingKey(), sid = (j) => (team ? (teamOfPlayer[j.id] ? teamOfPlayer[j.id].t.id : "") : j.id);
+    [...state.joueurs].sort((x, y) => cmpKeys(key(sid(x), x.elo), key(sid(y), y.elo))).forEach((j, k) => {
       const tm = teamOfPlayer[j.id];
       const d = playerCard(k + 1, j.nom, j.elo);
       d.dataset.hl = team ? (tm ? tm.t.id : "") : j.id;
@@ -372,10 +381,10 @@
     // équipes
     const tg = $("teamGrid"); tg.replaceChildren();
     if (team) {
-      const eqs = (state.equipes || []).map(teamInfo);
+      const eqs = (state.equipes || []).map((t, k) => ({ ...teamInfo(t), num: k + 1 })).sort((x, y) => cmpKeys(key(x.id, x.elo), key(y.id, y.elo)));
       if (!eqs.length) { const p0 = el("p", "empty", isAdmin ? "Aucune équipe : clique sur les joueurs pour les regrouper, ou « Former les équipes »." : "Les équipes seront formées par les organisateurs."); p0.style.gridColumn = "1 / -1"; tg.append(p0); }
       eqs.forEach((t, k) => {
-        const d = playerCard(k + 1, "Équipe " + (k + 1), t.elo, t.complete ? t.membres.map((j) => j.nom).join(" & ") : `${t.membres.map((j) => j.nom).join(" & ")} + … (${t.membres.length}/${teamSize()})`);
+        const d = playerCard(k + 1, "Équipe " + t.num, t.elo, t.complete ? t.membres.map((j) => j.nom).join(" & ") : `${t.membres.map((j) => j.nom).join(" & ")} + … (${t.membres.length}/${teamSize()})`);
         d.querySelector(".membres").classList.add("wrap");
         if (!t.complete) d.classList.add("forming");
         d.dataset.hl = t.id;

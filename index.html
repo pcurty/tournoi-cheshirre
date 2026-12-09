@@ -83,8 +83,9 @@
   .slot.hl .name{color:#fff!important}
   .player .n{width:28px;height:28px;flex:none;border-radius:8px;background:var(--p3);display:grid;place-items:center;font-size:13px;font-weight:700}
   .player .pn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .player.out{opacity:.45}
-  .player.out .pn{text-decoration:line-through}
+  .player.out{border-color:rgba(240,80,110,.5);background:rgba(240,80,110,.10);opacity:.75}
+  .player.out .pn{text-decoration:line-through;color:#F4A3B3}
+  .player.out .n{background:rgba(240,80,110,.55)}
   .tags{display:flex;gap:6px;align-items:center;margin-left:auto;flex:none}
   .tags .elo{margin-left:0}
   .empty{color:var(--muted)}
@@ -129,6 +130,7 @@
   /* badges de rang (selon l'élo ranked 1v1) */
   .rank{font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;border-radius:6px;padding:1px 7px;white-space:nowrap;border:1.5px solid currentColor;line-height:1.5}
   .r-tin{color:#9AA3AE}.r-bronze{color:#D9925A}.r-silver{color:#CBD5E1}.r-gold{color:#F5C542}.r-plat{color:#5FD3C4}.r-diamond{color:#8EC5FF;background:rgba(142,197,255,.12)}
+  .r-valh{color:#FFE08A;border-color:#FFE08A;background:linear-gradient(90deg,rgba(185,140,255,.35),rgba(245,197,66,.30));text-shadow:0 0 6px rgba(255,224,138,.6)}
   .vs .rank{font-size:12px}
   .dc{font-size:12px;color:#8F96F5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px}
   .edit-row .dc{flex:none;width:120px}
@@ -148,7 +150,8 @@
   .sub{font-size:14px;font-weight:700;color:var(--muted);letter-spacing:1.5px;text-transform:uppercase;margin:18px 0 10px}
   .tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
   .player{flex-wrap:wrap;row-gap:6px}
-  .player .pwrap{flex:1 1 110px;min-width:0}
+  .player .pwrap{flex:1 1 calc(100% - 40px);min-width:0}   /* toutes les cartes sur le même modèle : nom en haut, badges en dessous */
+  .player .tags{margin-left:auto}
   .player .membres.wrap{white-space:normal}
   body.team .round{min-width:250px}
   .player .pwrap .pn{display:block}
