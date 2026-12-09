@@ -183,6 +183,33 @@
   .pill.reward{border-color:var(--gold);color:var(--gold);max-width:100%}
   .pill.reward span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .champ-reward{margin-top:8px;font-size:14px;color:var(--gold);font-weight:700}
+  /* chats animés selon le moment du tournoi */
+  section.card.phase{position:relative}
+  .phase-cat{position:absolute;right:22px;top:-34px;width:92px;height:92px;overflow:visible;z-index:2;filter:drop-shadow(0 6px 14px rgba(0,0,0,.35))}
+  #signupCard h2{padding-right:100px}
+  .live-cat{width:58px;height:58px;flex:none;overflow:visible}
+  .cat-happy .hop{transform-box:fill-box;transform-origin:50% 100%;animation:hop 3.2s ease-in-out infinite}
+  @keyframes hop{0%,70%,100%{transform:translateY(0) scale(1,1)}76%{transform:translateY(0) scale(1.06,.92)}84%{transform:translateY(-9px) scale(.97,1.04)}92%{transform:translateY(0) scale(1.03,.97)}}
+  .cat-happy .pupils{animation:look 5s ease-in-out infinite}
+  @keyframes look{0%,18%,100%{transform:translateX(0)}25%,40%{transform:translateX(-4px)}50%,65%{transform:translateX(4px)}}
+  .cat-happy .eyes{transform-box:fill-box;transform-origin:center;animation:blinkEyes 4.5s infinite}
+  @keyframes blinkEyes{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+  .phase-cat .ear-l,.phase-cat .ear-r,.live-cat .ear-l,.live-cat .ear-r{transform-box:fill-box}
+  .cat-happy .ear-l{transform-origin:100% 100%;animation:earTw 3.2s infinite}
+  .cat-happy .ear-r{transform-origin:0 100%;animation:earTw 3.2s .15s infinite}
+  @keyframes earTw{0%,40%,100%{transform:rotate(0)}45%{transform:rotate(-10deg)}50%{transform:rotate(4deg)}}
+  .cat-angry .shake{animation:grr 2.4s infinite}
+  @keyframes grr{0%,60%,100%{transform:translate(0,0)}62%{transform:translate(-1.6px,0)}64%{transform:translate(1.6px,0)}66%{transform:translate(-1.6px,0)}68%{transform:translate(1.6px,0)}70%{transform:translate(0,0)}}
+  .cat-angry .ear-l{transform-origin:100% 100%;transform:rotate(-14deg)}
+  .cat-angry .ear-r{transform-origin:0 100%;transform:rotate(14deg)}
+  .cat-angry .brow{transform-box:fill-box;transform-origin:center;animation:brow 2.4s infinite}
+  @keyframes brow{0%,55%,100%{transform:translateY(0)}62%,70%{transform:translateY(2px)}}
+  .cat-angry .vein{transform-box:fill-box;transform-origin:center;animation:vein 1.2s ease-in-out infinite}
+  @keyframes vein{50%{transform:scale(1.35)}}
+  .cat-angry .steam circle{transform-box:fill-box;transform-origin:center;opacity:0;animation:steam 2.4s ease-out infinite}
+  .cat-angry .st2{animation-delay:.8s!important}.cat-angry .st3{animation-delay:1.6s!important}
+  @keyframes steam{0%{opacity:0;transform:translateY(8px) scale(.5)}25%{opacity:.85}100%{opacity:0;transform:translateY(-16px) scale(1.5)}}
+  @media (prefers-reduced-motion:reduce){.phase-cat *,.live-cat *{animation:none!important}}
   .score-in{width:42px;padding:3px 4px;border-radius:8px;border:2px solid #3A3480;background:var(--bg);text-align:center;font-weight:700}
 
   /* ---------- admin ---------- */
@@ -286,6 +313,22 @@
   </section>
 
   <section class="card live-card hidden" id="liveCard">
+    <svg class="live-cat cat-angry" viewBox="-56 -78 112 120" aria-hidden="true">
+    <g class="steam" fill="#B9B4E8"><circle class="st1" cx="-30" cy="-58" r="5"/><circle class="st2" cx="30" cy="-58" r="4"/><circle class="st3" cx="-22" cy="-62" r="3.5"/></g>
+    <g class="shake">
+      <path class="ear-l" d="M-40,-18 L-34,-58 L-10,-36 Z" fill="#33457D" stroke="#141B33" stroke-width="3" stroke-linejoin="round"/>
+      <path class="ear-r" d="M40,-18 L34,-58 L10,-36 Z" fill="#33457D" stroke="#141B33" stroke-width="3" stroke-linejoin="round"/>
+      <ellipse cx="0" cy="0" rx="44" ry="38" fill="#33457D" stroke="#141B33" stroke-width="3"/>
+      <path d="M-32,-27 L-30,-49 L-17,-35 Z" fill="#F2A65A" class="inner-l"/><path d="M32,-27 L30,-49 L17,-35 Z" fill="#F2A65A" class="inner-r"/>
+      <path d="M0,-32 C-6,-25 -9,-22 -6,-19 C-4,-17 -1,-18 0,-20 C1,-18 4,-17 6,-19 C9,-22 6,-25 0,-32 Z M-1.5,-20 L-3,-15 L3,-15 L1.5,-20 Z" fill="#F2A65A"/>
+      <g class="eyes"><path d="M-25,-10 Q-17,-16 -9,-6 Q-17,-2 -25,-10 Z" fill="#F5C542"/><path d="M25,-10 Q17,-16 9,-6 Q17,-2 25,-10 Z" fill="#F5C542"/>
+        <ellipse class="pup" cx="-15" cy="-8" rx="2" ry="3.6" fill="#141B33"/><ellipse class="pup" cx="15" cy="-8" rx="2" ry="3.6" fill="#141B33"/></g>
+      <path class="brow" d="M-30,-20 L-8,-12 M30,-20 L8,-12" stroke="#141B33" stroke-width="5" stroke-linecap="round"/>
+      <path d="M-24,10 Q0,4 24,10 L22,20 Q0,15 -22,20 Z" fill="#fff" stroke="#141B33" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M-12,8 L-12,18 M0,7 L0,17 M12,8 L12,18" stroke="#141B33" stroke-width="2"/>
+      <path class="vein" d="M28,-30 l4,-4 m-4,0 l4,4" stroke="#E8456B" stroke-width="2.5" stroke-linecap="round"/>
+    </g>
+  </svg>
     <small><i></i>Match en cours</small>
     <div class="vs"><span class="side" id="liveA"></span><b id="liveScore">VS</b><span class="side" id="liveB"></span></div>
     <span class="hint" id="liveRound" style="margin:0"></span>
@@ -352,7 +395,20 @@
   </section>
 
   <!-- ========== INSCRIPTION PUBLIQUE ========== -->
-  <section class="card" id="signupCard">
+  <section class="card phase" id="signupCard">
+    <svg class="phase-cat cat-happy" viewBox="-56 -70 112 112" aria-hidden="true">
+    <g class="hop">
+      <path class="ear-l" d="M-40,-18 L-34,-58 L-10,-36 Z" fill="#33457D" stroke="#141B33" stroke-width="3" stroke-linejoin="round"/>
+      <path class="ear-r" d="M40,-18 L34,-58 L10,-36 Z" fill="#33457D" stroke="#141B33" stroke-width="3" stroke-linejoin="round"/>
+      <ellipse cx="0" cy="0" rx="44" ry="38" fill="#33457D" stroke="#141B33" stroke-width="3"/>
+      <path d="M-32,-27 L-30,-49 L-17,-35 Z" fill="#F2A65A" class="inner-l"/><path d="M32,-27 L30,-49 L17,-35 Z" fill="#F2A65A" class="inner-r"/>
+      <path d="M0,-32 C-6,-25 -9,-22 -6,-19 C-4,-17 -1,-18 0,-20 C1,-18 4,-17 6,-19 C9,-22 6,-25 0,-32 Z M-1.5,-20 L-3,-15 L3,-15 L1.5,-20 Z" fill="#F2A65A"/>
+      <g class="eyes"><ellipse cx="-17" cy="-8" rx="8" ry="9" fill="#F5C542"/><ellipse cx="17" cy="-8" rx="8" ry="9" fill="#F5C542"/>
+        <g class="pupils"><ellipse cx="-17" cy="-8" rx="2.4" ry="7" fill="#141B33"/><ellipse cx="17" cy="-8" rx="2.4" ry="7" fill="#141B33"/></g></g>
+      <path d="M-32,4 Q0,20 32,4 Q0,42 -32,4 Z" fill="#fff" stroke="#141B33" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M-16,10.5 L-16,18 M0,12.5 L0,22.5 M16,10.5 L16,18" stroke="#141B33" stroke-width="2.2"/>
+    </g>
+  </svg>
     <h2>✍️ S'inscrire au tournoi</h2>
     <form id="signupForm" class="signup">
       <div><label class="f" for="inPseudo" id="lblPseudo">Pseudo Brawlhalla</label>
@@ -366,7 +422,24 @@
     <p class="hint" id="signupMsg">Ton inscription sera validée par l'équipe avant le début du tournoi. Ton pseudo Discord n'est visible que par les organisateurs (pour te contacter).</p>
     <div id="pendingPublic" class="hint"></div>
   </section>
-  <section class="card hidden" id="signupClosed"><h2>🔒 Inscriptions fermées</h2><p class="hint">Le tournoi a commencé : suis le bracket ci-dessous.</p></section>
+  <section class="card phase hidden" id="signupClosed">
+    <svg class="phase-cat cat-angry" viewBox="-56 -78 112 120" aria-hidden="true">
+    <g class="steam" fill="#B9B4E8"><circle class="st1" cx="-30" cy="-58" r="5"/><circle class="st2" cx="30" cy="-58" r="4"/><circle class="st3" cx="-22" cy="-62" r="3.5"/></g>
+    <g class="shake">
+      <path class="ear-l" d="M-40,-18 L-34,-58 L-10,-36 Z" fill="#33457D" stroke="#141B33" stroke-width="3" stroke-linejoin="round"/>
+      <path class="ear-r" d="M40,-18 L34,-58 L10,-36 Z" fill="#33457D" stroke="#141B33" stroke-width="3" stroke-linejoin="round"/>
+      <ellipse cx="0" cy="0" rx="44" ry="38" fill="#33457D" stroke="#141B33" stroke-width="3"/>
+      <path d="M-32,-27 L-30,-49 L-17,-35 Z" fill="#F2A65A" class="inner-l"/><path d="M32,-27 L30,-49 L17,-35 Z" fill="#F2A65A" class="inner-r"/>
+      <path d="M0,-32 C-6,-25 -9,-22 -6,-19 C-4,-17 -1,-18 0,-20 C1,-18 4,-17 6,-19 C9,-22 6,-25 0,-32 Z M-1.5,-20 L-3,-15 L3,-15 L1.5,-20 Z" fill="#F2A65A"/>
+      <g class="eyes"><path d="M-25,-10 Q-17,-16 -9,-6 Q-17,-2 -25,-10 Z" fill="#F5C542"/><path d="M25,-10 Q17,-16 9,-6 Q17,-2 25,-10 Z" fill="#F5C542"/>
+        <ellipse class="pup" cx="-15" cy="-8" rx="2" ry="3.6" fill="#141B33"/><ellipse class="pup" cx="15" cy="-8" rx="2" ry="3.6" fill="#141B33"/></g>
+      <path class="brow" d="M-30,-20 L-8,-12 M30,-20 L8,-12" stroke="#141B33" stroke-width="5" stroke-linecap="round"/>
+      <path d="M-24,10 Q0,4 24,10 L22,20 Q0,15 -22,20 Z" fill="#fff" stroke="#141B33" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M-12,8 L-12,18 M0,7 L0,17 M12,8 L12,18" stroke="#141B33" stroke-width="2"/>
+      <path class="vein" d="M28,-30 l4,-4 m-4,0 l4,4" stroke="#E8456B" stroke-width="2.5" stroke-linecap="round"/>
+    </g>
+  </svg>
+    <h2>⚔️ Le tournoi est lancé</h2><p class="hint">Les inscriptions sont fermées : suis les combats dans le bracket ci-dessous.</p></section>
 
   <section class="card" id="participants">
     <h2><svg viewBox="-12 -34 24 22"><path d="M0,-32 C-6,-25 -9,-22 -6,-19 C-4,-17 -1,-18 0,-20 C1,-18 4,-17 6,-19 C9,-22 6,-25 0,-32 Z M-1.5,-20 L-3,-15 L3,-15 L1.5,-20 Z" fill="#B98CFF"/></svg>Participants</h2>
