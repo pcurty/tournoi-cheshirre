@@ -9,7 +9,14 @@
   let toastT;
   const toast = (msg) => { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 2200); };
 
-  const EMPTY = () => ({ titre: "Tournoi Brawlhalla", date: "", statut: "inscriptions", joueurs: [], rounds: [] });
+  const EMPTY = () => ({ titre: "Tournoi Brawlhalla", date: "", statut: "inscriptions", joueurs: [], rounds: [], live: null });
+
+  // ---------- rangs Brawlhalla (ranked 1v1) ----------
+  const RANKS = [[2000, "Diamant", "diamond"], [1680, "Platine", "plat"], [1390, "Or", "gold"], [1130, "Argent", "silver"], [910, "Bronze", "bronze"], [0, "Étain", "tin"]];
+  const rankOf = (elo) => { if (elo === null || elo === undefined || elo === "") return null; const v = +elo; return isNaN(v) ? null : RANKS.find((r) => v >= r[0]); };
+  const rankBadge = (elo) => { const r = rankOf(elo); if (!r) return null; const b = el("span", "rank r-" + r[2], r[1]); b.title = `${r[1]} · ${elo} élo`; return b; };
+  const DISCORD_RE = /^[a-z0-9_.]{2,32}$/;
+  const cleanDiscord = (v) => (v || "").trim().replace(/^@/, "").toLowerCase();
   let state = EMPTY();
   let isAdmin = false;
 
@@ -38,18 +45,27 @@
       if (error) { console.error(error); return []; }
       return data;
     },
-    async addInscription(pseudo, elo) {
+    async addInscription(pseudo, elo, discord) {
       if (DEMO) {
         const l = await store.listInscriptions();
         if (l.some((x) => x.pseudo.toLowerCase() === pseudo.toLowerCase() && x.statut !== "refuse")) return "doublon";
-        l.push({ id: uid(), pseudo, elo, statut: "en_attente", created_at: new Date().toISOString() });
+        l.push({ id: uid(), pseudo, elo, discord, statut: "en_attente", created_at: new Date().toISOString() });
         localStorage.setItem("cheshirre_inscriptions", JSON.stringify(l)); return "ok";
       }
-      const { error } = await sb.from("inscriptions").insert({ pseudo, elo });
+      const { error } = await sb.rpc("inscrire", { p_pseudo: pseudo, p_elo: elo, p_discord: discord });
       if (!error) return "ok";
+      const m = error.message || "";
       if (error.code === "23505") return "doublon";
-      if ((error.message || "").startsWith("Trop")) return "spam";
+      if (m.startsWith("Trop")) return "spam";
+      if (m.startsWith("Discord")) return "discord";
       console.error(error); return "refus";
+    },
+    // pseudos Discord : lisibles uniquement par les admins (table privée)
+    async listDiscords() {
+      if (DEMO) { const m = {}; (await store.listInscriptions()).forEach((i) => { if (i.discord) m[i.id] = i.discord; }); return m; }
+      const { data, error } = await sb.from("inscriptions_discord").select("inscription_id,discord");
+      if (error) { console.error(error); return {}; }
+      const m = {}; data.forEach((d) => { m[d.inscription_id] = d.discord; }); return m;
     },
     async setInscription(id, statut) {
       if (DEMO) {
@@ -114,11 +130,22 @@
       });
     }
   }
+  // match « en cours » : valable seulement si les 2 joueurs sont connus et qu'il n'y a pas encore de gagnant
+  function liveMatch() {
+    const L = state.live; if (!L) return null;
+    const m = state.rounds[L.r] && state.rounds[L.r][L.i];
+    return m && m.a && m.b && !m.w ? m : null;
+  }
+  function toggleLive(r, i) {
+    state.live = state.live && state.live.r === r && state.live.i === i ? null : { r, i };
+    commit();
+  }
   function setWinner(r, i, pid) {
     const m = state.rounds[r][i];
     if (!m.a || !m.b) return;
     m.w = m.w === pid ? null : pid;
     rebuild();
+    if (state.live && !liveMatch()) state.live = null;
     const R = state.rounds, f = R[R.length - 1][0];
     if (f.w && state.statut !== "termine") { state.statut = "termine"; toast("Finale terminée : bravo au champion !"); }
     else if (!f.w && state.statut === "termine") state.statut = "en_cours";
@@ -151,8 +178,11 @@
     if (!n) { const p0 = el("p", "empty", "Aucun participant pour l'instant."); p0.style.gridColumn = "1 / -1"; grid.append(p0); }
     [...state.joueurs].sort((x, y) => (+y.elo || 0) - (+x.elo || 0)).forEach((j, k) => {
       const d = el("div", "player" + (eliminated.has(j.id) ? " out" : ""));
-      d.append(el("span", "n", String(k + 1)), el("span", null, j.nom));
-      if (j.elo) d.append(el("span", "elo", j.elo + " élo"));
+      const tags = el("span", "tags");
+      const rb = rankBadge(j.elo); if (rb) tags.append(rb);
+      if (j.elo !== null && j.elo !== undefined && j.elo !== "") tags.append(el("span", "elo", j.elo + " élo"));
+      const pn = el("span", "pn", j.nom); pn.title = j.nom;
+      d.append(el("span", "n", String(k + 1)), pn, tags);
       grid.append(d);
     });
 
@@ -160,12 +190,21 @@
     const B = $("bracket"); B.replaceChildren();
     $("bracketEmpty").classList.toggle("hidden", state.rounds.length > 0);
     const total = state.rounds.length;
+    const live = liveMatch();
     state.rounds.forEach((round, r) => {
       const col = el("div", "round");
       col.append(el("h3", null, roundName(r, total)));
       const list = el("div", "matches");
       round.forEach((m, i) => {
-        const box = el("div", "match" + (r === total - 1 ? " final" : ""));
+        const isLive = live === m;
+        const box = el("div", "match" + (r === total - 1 ? " final" : "") + (isLive ? " live" : ""));
+        if (isLive) box.append(el("span", "live-tag", "EN COURS"));
+        if (isAdmin && m.a && m.b && !m.w) {
+          const lb = el("button", "live-btn", isLive ? "■ STOP" : "▶ EN COURS");
+          lb.type = "button"; lb.title = isLive ? "Ce match n'est plus en cours" : "Mettre ce match en avant pour tout le monde";
+          lb.addEventListener("click", (e) => { e.stopPropagation(); toggleLive(r, i); });
+          box.append(lb);
+        }
         [["a", "sa"], ["b", "sb"]].forEach(([side, sk]) => {
           const pid = m[side];
           const s = el("div", "slot");
@@ -195,6 +234,14 @@
     $("champion").classList.toggle("hidden", !(final && final.w));
     if (final && final.w) $("championName").textContent = nameOf(final.w);
 
+    // bandeau « match en cours »
+    $("liveCard").classList.toggle("hidden", !live);
+    if (live) {
+      const side = (pid) => { const j = state.joueurs.find((x) => x.id === pid) || {}; const f = document.createDocumentFragment(); f.append(el("span", null, j.nom || "?")); const rb = rankBadge(j.elo); if (rb) f.append(rb); return f; };
+      $("liveA").replaceChildren(side(live.a)); $("liveB").replaceChildren(side(live.b));
+      $("liveRound").textContent = roundName(state.live.r, total);
+    }
+
     const open = state.statut === "inscriptions";
     $("signupCard").classList.toggle("hidden", !open);
     $("signupClosed").classList.toggle("hidden", open || state.statut === "termine");
@@ -204,7 +251,13 @@
 
   // ---------- inscriptions ----------
   let inscriptions = [];
-  async function refreshInscriptions() { inscriptions = await store.listInscriptions(); renderPending(); }
+  let discords = {};
+  async function refreshInscriptions() {
+    inscriptions = await store.listInscriptions();
+    if (isAdmin) discords = await store.listDiscords();
+    renderPending(); renderAdmin(true);
+  }
+  const discordOfPlayer = (j) => (typeof j.id === "string" && j.id.startsWith("i_") ? discords[j.id.slice(2)] : null);
   function renderPending() {
     const waiting = inscriptions.filter((i) => i.statut === "en_attente");
     const pub = $("pendingPublic"); pub.replaceChildren();
@@ -225,27 +278,37 @@
       const no = el("button", "btn danger small", "✕");
       no.title = "Refuser";
       no.addEventListener("click", async () => { await store.setInscription(ins.id, "refuse"); refreshInscriptions(); });
-      row.append(name, el("span", "elo", (ins.elo ?? "?") + " élo"), ok, no);
+      const info = el("span", "tags");
+      const dc = discords[ins.id]; if (dc) { const d = el("span", "dc", "@" + dc); d.title = "Discord : " + dc; info.append(d); }
+      const rb = rankBadge(ins.elo); if (rb) info.append(rb);
+      info.append(el("span", "elo", (ins.elo ?? "?") + " élo"));
+      name.style.minWidth = "0"; name.style.overflow = "hidden"; name.style.textOverflow = "ellipsis"; name.style.whiteSpace = "nowrap";
+      row.append(name, info, ok, no);
       list.append(row);
     });
   }
   $("signupForm").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const pseudo = $("inPseudo").value.trim(), elo = parseInt($("inElo").value, 10);
+    const pseudo = $("inPseudo").value.trim(), elo = parseInt($("inElo").value, 10), discord = cleanDiscord($("inDiscord").value);
     const msg = $("signupMsg"); msg.className = "hint";
+    if (!DISCORD_RE.test(discord)) { msg.textContent = "Pseudo Discord invalide : ton nom d'utilisateur (minuscules, chiffres, « _ » et « . », sans le #)."; return; }
     if (pseudo.length < 2 || isNaN(elo) || elo < 0 || elo > 4000) { msg.textContent = "Vérifie ton pseudo et ton élo (entre 0 et 4000)."; return; }
     if (!/^[A-Za-z0-9À-ÿ _.\-]+$/.test(pseudo)) { msg.textContent = "Pseudo : lettres, chiffres, espaces, « _ », « . » et « - » uniquement."; return; }
     if (state.joueurs.some((j) => j.nom.toLowerCase() === pseudo.toLowerCase())) { msg.textContent = "Ce pseudo est déjà inscrit."; return; }
-    const r = await store.addInscription(pseudo, elo);
-    if (r === "ok") { msg.textContent = `Merci ${pseudo} ! Ton inscription est en attente de validation.`; msg.className = "hint ok"; $("signupForm").reset(); refreshInscriptions(); }
+    const btn = $("signupForm").querySelector("button"); btn.disabled = true;
+    const r = await store.addInscription(pseudo, elo, discord);
+    btn.disabled = false;
+    if (r === "ok") { msg.textContent = `Merci ${pseudo} ! Ton inscription est en attente de validation.`; msg.className = "hint ok"; $("signupForm").reset(); $("eloRank").replaceChildren(); refreshInscriptions(); }
+    else if (r === "discord") msg.textContent = "Pseudo Discord invalide : ton nom d'utilisateur (minuscules, chiffres, « _ » et « . »).";
     else if (r === "doublon") msg.textContent = "Ce pseudo est déjà inscrit ou en attente.";
     else if (r === "spam") msg.textContent = "Beaucoup d'inscriptions en même temps : réessaie dans une minute.";
     else msg.textContent = "Inscription impossible pour le moment (inscriptions fermées ?).";
   });
 
   // ---------- panneau admin ----------
-  function renderAdmin() {
+  function renderAdmin(onlyList) {
     if (!isAdmin) return;
+    if (onlyList && $("editList").contains(document.activeElement)) return;
     if (document.activeElement !== $("inTitle")) $("inTitle").value = state.titre || "";
     if (document.activeElement !== $("inDate")) $("inDate").value = state.date || "";
     document.querySelectorAll("[data-status]").forEach((b) => b.classList.toggle("primary", b.dataset.status === state.statut));
@@ -264,7 +327,9 @@
         if (state.rounds.length && !confirm(`Retirer ${j.nom} ? Il disparaîtra aussi du bracket.`)) return;
         state.joueurs = state.joueurs.filter((x) => x.id !== j.id); rebuild(); commit();
       });
-      row.append(el("span", "n", String(k + 1)), inp, eloIn, del);
+      const dc = discordOfPlayer(j);
+      const dcs = el("span", "dc", dc ? "@" + dc : ""); dcs.title = dc ? "Discord : " + dc : "";
+      row.append(el("span", "n", String(k + 1)), inp, dcs, eloIn, del);
       list.append(row);
     });
   }
@@ -296,6 +361,14 @@
 
   // ---------- événements ----------
   $("btnAdd").onclick = addPlayer;
+  $("inElo").addEventListener("input", () => { const rb = rankBadge(parseInt($("inElo").value, 10)); $("eloRank").replaceChildren(...(rb ? [rb] : [])); });
+  $("btnCopyDiscord").onclick = async () => {
+    const list = state.joueurs.map(discordOfPlayer).filter(Boolean);
+    if (!list.length) { toast("Aucun pseudo Discord (joueurs ajoutés à la main ?)"); return; }
+    const txt = list.map((d) => "@" + d).join(" ");
+    try { await navigator.clipboard.writeText(txt); toast(`${list.length} pseudo(s) Discord copiés`); }
+    catch { prompt("Copie la liste :", txt); }
+  };
   $("inNewPlayer").addEventListener("keydown", (e) => { if (e.key === "Enter") addPlayer(); });
   $("inTitle").addEventListener("change", (e) => { state.titre = e.target.value.trim() || "Tournoi Brawlhalla"; commit(); });
   $("inDate").addEventListener("change", (e) => { state.date = e.target.value.trim(); commit(); });
@@ -305,14 +378,15 @@
     const played = state.rounds.some((r) => r.some((m) => m.w && m.a && m.b));
     if (played && !confirm("Des résultats existent déjà. Regénérer le bracket les effacera. Continuer ?")) return;
     generate((document.querySelector('input[name="seed"]:checked') || {}).value || "elo");
+    state.live = null;
     if (state.statut === "inscriptions") state.statut = "en_cours";
     commit(); toast("Bracket généré");
   };
   $("btnResetResults").onclick = () => {
     if (!confirm("Effacer tous les résultats et scores ?")) return;
-    state.rounds.forEach((r) => r.forEach((m) => { m.w = null; m.sa = ""; m.sb = ""; })); rebuild(); commit();
+    state.rounds.forEach((r) => r.forEach((m) => { m.w = null; m.sa = ""; m.sb = ""; })); state.live = null; rebuild(); commit();
   };
-  $("btnClearBracket").onclick = () => { if (confirm("Supprimer le bracket ? Les participants sont conservés.")) { state.rounds = []; commit(); } };
+  $("btnClearBracket").onclick = () => { if (confirm("Supprimer le bracket ? Les participants sont conservés.")) { state.rounds = []; state.live = null; commit(); } };
   $("btnLogin").onclick = () => { $("loginModal").classList.remove("hidden"); $("inEmail").focus(); };
   $("btnCancelLogin").onclick = () => $("loginModal").classList.add("hidden");
   $("btnLogout").onclick = async () => { await sb.auth.signOut(); refreshAdmin(); toast("Déconnecté"); };
@@ -322,6 +396,7 @@
     if (error) { $("loginErr").textContent = error.status === 429 ? "Trop d'essais : réessaie dans quelques minutes." : "Identifiant ou mot de passe incorrect."; return; }
     $("inPass").value = ""; $("loginModal").classList.add("hidden");
     await refreshAdmin();
+    if (isAdmin) refreshInscriptions();
     toast(isAdmin ? "Connecté en admin" : "Ce compte n'est pas admin du tournoi");
   });
 
