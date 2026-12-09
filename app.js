@@ -9,7 +9,7 @@
   let toastT;
   const toast = (msg) => { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 2200); };
 
-  const EMPTY = () => ({ titre: "Tournoi Brawlhalla", date: "", statut: "inscriptions", joueurs: [], rounds: [], live: null, mode: "1v1", bo: 3 });
+  const EMPTY = () => ({ titre: "Tournoi Brawlhalla", date: "", statut: "inscriptions", joueurs: [], equipes: [], rounds: [], live: null, mode: "1v1", bo: 3 });
 
   // ---------- rangs Brawlhalla (ranked 1v1) ----------
   const RANKS = [[2000, "Diamant", "diamond"], [1680, "Platine", "plat"], [1390, "Or", "gold"], [1130, "Argent", "silver"], [910, "Bronze", "bronze"], [0, "Étain", "tin"]];
@@ -17,8 +17,16 @@
   const rankBadge = (elo) => { const r = rankOf(elo); if (!r) return null; const b = el("span", "rank r-" + r[2], r[1]); b.title = `${r[1]} · ${elo} élo`; return b; };
   const DISCORD_RE = /^[a-z0-9_.]{2,32}$/;
   const teamSize = () => ({ "2v2": 2, "3v3": 3 }[state.mode] || 1);
-  const MEMBRE_RE = /^[A-Za-z0-9À-ÿ _.\-]{2,32}$/;
-  const parseMembres = (v) => (v || "").split(",").map((x) => x.trim()).filter(Boolean);
+  const isTeam = () => teamSize() > 1;
+  // une équipe = des joueurs inscrits individuellement, regroupés par les admins
+  function teamInfo(t) {
+    const ms = t.membres.map((id) => state.joueurs.find((j) => j.id === id)).filter(Boolean);
+    const elos = ms.map((j) => parseInt(j.elo, 10)).filter((v) => !isNaN(v));
+    return { id: t.id, nom: ms.map((j) => j.nom).join(" & ") || "Équipe", elo: elos.length ? Math.round(elos.reduce((a, b) => a + b, 0) / elos.length) : null, membres: ms, complete: ms.length === teamSize() };
+  }
+  // ce qui s'affronte dans le bracket : les joueurs en 1v1, les équipes complètes en 2v2/3v3
+  const entrants = () => (isTeam() ? (state.equipes || []).map(teamInfo).filter((t) => t.complete) : state.joueurs);
+  const entrantOf = (id) => entrants().find((e) => e.id === id);
   const cleanDiscord = (v) => (v || "").trim().replace(/^@/, "").toLowerCase();
   let state = EMPTY();
   let isAdmin = false;
@@ -116,9 +124,9 @@
     return o;
   }
   function generate(mode) {
-    const ids = state.joueurs.map((j) => j.id);
+    const ids = entrants().map((j) => j.id);
     const shuffle = mode === "hasard";
-    if (!shuffle) { const elo = (id) => +((state.joueurs.find((j) => j.id === id) || {}).elo) || 0; ids.sort((x, y) => elo(y) - elo(x)); }
+    if (!shuffle) { const elo = (id) => +((entrantOf(id) || {}).elo) || 0; ids.sort((x, y) => elo(y) - elo(x)); }
     if (shuffle) for (let i = ids.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [ids[i], ids[k]] = [ids[k], ids[i]]; }
     let size = 2; while (size < ids.length) size *= 2;
     const order = mode === "manuel" ? Array(size).fill(null) : seedOrder(size).map((s) => ids[s - 1] ?? null);
@@ -133,7 +141,7 @@
   // recalcule tout le bracket à partir du 1er tour et des gagnants enregistrés
   function rebuild() {
     const R = state.rounds; if (!R.length) return;
-    const exists = new Set(state.joueurs.map((j) => j.id));
+    const exists = new Set(entrants().map((j) => j.id));
     for (let r = 0; r < R.length; r++) {
       R[r].forEach((m, i) => {
         if (r > 0) { const p = R[r - 1]; m.a = p[2 * i].w; m.b = p[2 * i + 1].w; }
@@ -196,7 +204,7 @@
   }
 
   // ---------- affichage ----------
-  const nameOf = (id) => (state.joueurs.find((j) => j.id === id) || {}).nom || "";
+  const nameOf = (id) => (entrantOf(id) || {}).nom || "";
   function roundName(r, total) {
     const fromEnd = total - 1 - r;
     return ["Finale", "Demi-finales", "Quarts de finale", "Huitièmes", "16es de finale", "32es de finale"][fromEnd] || `Tour ${r + 1}`;
@@ -212,33 +220,12 @@
     $("statusText").textContent = st[0]; $("statusPill").className = "pill " + st[1];
     $("dateText").textContent = state.date || "Date à venir";
     const n = state.joueurs.length;
-    const team = teamSize() > 1, unit = team ? "équipe" : "joueur";
-    $("countText").textContent = n + " " + unit + (n > 1 ? "s" : "");
+    const team = isTeam(), nbEq = team ? entrants().length : 0;
+    $("countText").textContent = n + (n > 1 ? " joueurs" : " joueur") + (team && nbEq ? ` · ${nbEq} équipe${nbEq > 1 ? "s" : ""}` : "");
     $("formatText").textContent = `${state.mode || "1v1"} · BO${state.bo || 1}`;
     document.body.classList.toggle("team", team);
-    $("lblPseudo").textContent = team ? "Nom de l'équipe" : "Pseudo Brawlhalla";
-    $("inPseudo").placeholder = team ? "Le nom de ton équipe" : "Ton pseudo en jeu";
-    $("lblElo").textContent = state.mode === "2v2" ? "Élo (ranked 2v2 de l'équipe)" : state.mode === "3v3" ? "Élo moyen de l'équipe" : "Élo (ranked 1v1)";
-    $("lblMembres").textContent = `Pseudos des ${teamSize()} joueurs de l'équipe (séparés par des virgules)`;
-    $("inMembres").placeholder = teamSize() === 3 ? "ex : Joueur1, Joueur2, Joueur3" : "ex : Joueur1, Joueur2";
-    $("inMembres").required = team;
-    $("inNewPlayer").placeholder = team ? "Nom de l'équipe" : "Pseudo du joueur";
 
-    // participants
-    const eliminated = new Set();
-    state.rounds.forEach((round) => round.forEach((m) => { if (m.w && m.a && m.b) eliminated.add(m.w === m.a ? m.b : m.a); }));
-    const grid = $("playerGrid"); grid.replaceChildren();
-    if (!n) { const p0 = el("p", "empty", "Aucun participant pour l'instant."); p0.style.gridColumn = "1 / -1"; grid.append(p0); }
-    [...state.joueurs].sort((x, y) => (+y.elo || 0) - (+x.elo || 0)).forEach((j, k) => {
-      const d = el("div", "player" + (eliminated.has(j.id) ? " out" : ""));
-      const tags = el("span", "tags");
-      const rb = rankBadge(j.elo); if (rb) tags.append(rb);
-      if (j.elo !== null && j.elo !== undefined && j.elo !== "") tags.append(el("span", "elo", j.elo + " élo"));
-      const pw = el("span", "pwrap"); const pn = el("span", "pn", j.nom); pn.title = j.nom; pw.append(pn);
-      if (j.membres) { const mb = el("span", "membres", j.membres); mb.title = j.membres; pw.append(mb); }
-      d.append(el("span", "n", String(k + 1)), pw, tags);
-      grid.append(d);
-    });
+    renderParticipants();
 
     // bracket
     const B = $("bracket"); B.replaceChildren();
@@ -272,19 +259,18 @@
           if (isBye) s.classList.add("bye"); else if (!pid) s.classList.add("tbd");
           if (pid && m.w) s.classList.add(m.w === pid ? "win" : "lose");
           const played = m.w && m.a && m.b;
-          if (showPlacement && r === 0 && !played) {
+          if (showPlacement && r === 0 && !played && pid) {
             const sel = el("select", "slot-sel");
             sel.append(new Option("— exempt / vide —", ""));
-            [...state.joueurs].sort((x, y) => x.nom.localeCompare(y.nom)).forEach((j) => sel.append(new Option(j.nom + (j.elo != null && j.elo !== "" ? ` (${j.elo})` : ""), j.id)));
+            [...entrants()].sort((x, y) => x.nom.localeCompare(y.nom)).forEach((j) => sel.append(new Option(j.nom + (j.elo != null && j.elo !== "" ? ` (${j.elo})` : ""), j.id)));
             sel.value = pid || "";
             sel.title = "Placer un joueur (échange s'il est déjà placé ailleurs)";
             sel.addEventListener("click", (e) => e.stopPropagation());
             sel.addEventListener("change", () => placePlayer(i, side, sel.value));
             s.append(sel);
           } else {
-            s.append(el("span", "name", pid ? nameOf(pid) : isBye ? "— exempt —" : "À déterminer"));
+            s.append(el("span", "name", pid ? nameOf(pid) : showPlacement && r === 0 ? "— libre —" : isBye ? "— exempt —" : "À déterminer"));
           }
-          if (pid) { const j = state.joueurs.find((x) => x.id === pid); if (j && j.membres) s.title = j.membres; }
           if (isAdmin && pid && m.a && m.b) {
             s.classList.add("pickable");
             s.title = "Clique pour désigner le gagnant";
@@ -304,6 +290,7 @@
       });
       col.append(list); B.append(col);
     });
+    requestAnimationFrame(drawLines);
 
     // champion
     const final = state.rounds.length ? state.rounds[total - 1][0] : null;
@@ -317,15 +304,15 @@
       if (total >= 2) add("3e", state.rounds[total - 2].map(loserOf));
     }
     if (isAdmin && total) {
-      const placed = new Set(); state.rounds[0].forEach((m) => { if (m.a) placed.add(m.a); if (m.b) placed.add(m.b); });
-      const rest = state.joueurs.filter((j) => !placed.has(j.id)).map((j) => j.nom);
+      const placed = placedSet();
+      const rest = entrants().filter((j) => !placed.has(j.id)).map((j) => j.nom);
       $("unplaced").textContent = rest.length ? `Pas encore placés dans le bracket : ${rest.join(", ")}` : "";
     } else $("unplaced").textContent = "";
 
     // bandeau « match en cours »
     $("liveCard").classList.toggle("hidden", !live);
     if (live) {
-      const side = (pid) => { const j = state.joueurs.find((x) => x.id === pid) || {}; const f = document.createDocumentFragment(); f.append(el("span", null, j.nom || "?")); const rb = rankBadge(j.elo); if (rb) f.append(rb); return f; };
+      const side = (pid) => { const j = entrantOf(pid) || {}; const f = document.createDocumentFragment(); f.append(el("span", null, j.nom || "?")); const rb = rankBadge(j.elo); if (rb) f.append(rb); return f; };
       $("liveA").replaceChildren(side(live.a)); $("liveB").replaceChildren(side(live.b));
       $("liveScore").textContent = (live.sa !== "" && live.sa != null) || (live.sb !== "" && live.sb != null) ? `${live.sa || 0} - ${live.sb || 0}` : "VS";
       $("liveRound").textContent = roundName(state.live.r, total);
@@ -337,6 +324,139 @@
     renderPending();
     renderAdmin();
   }
+
+  const placedSet = () => { const p = new Set(); (state.rounds[0] || []).forEach((m) => { if (m.a) p.add(m.a); if (m.b) p.add(m.b); }); return p; };
+  function eliminatedSet() {
+    const out = new Set();
+    state.rounds.forEach((round) => round.forEach((m) => { if (m.w && m.a && m.b) out.add(m.w === m.a ? m.b : m.a); }));
+    return out;
+  }
+  function playerCard(k, nom, elo, sub) {
+    const d = el("div", "player");
+    const tags = el("span", "tags");
+    const rb = rankBadge(elo); if (rb) tags.append(rb);
+    if (elo !== null && elo !== undefined && elo !== "") tags.append(el("span", "elo", elo + " élo"));
+    const pw = el("span", "pwrap"); const pn = el("span", "pn", nom); pn.title = nom; pw.append(pn);
+    if (sub) { const mb = el("span", "membres", sub); mb.title = sub; pw.append(mb); }
+    d.append(el("span", "n", String(k)), pw, tags);
+    return d;
+  }
+  function renderParticipants() {
+    const team = isTeam(), out = eliminatedSet(), placed = placedSet();
+    const teamOfPlayer = {}; (state.equipes || []).forEach((t, k) => t.membres.forEach((pid) => { teamOfPlayer[pid] = { t, k }; }));
+    const grid = $("playerGrid"); grid.replaceChildren();
+    if (!state.joueurs.length) { const p0 = el("p", "empty", "Aucun participant pour l'instant."); p0.style.gridColumn = "1 / -1"; grid.append(p0); }
+    [...state.joueurs].sort((x, y) => (+y.elo || 0) - (+x.elo || 0)).forEach((j, k) => {
+      const tm = teamOfPlayer[j.id];
+      const d = playerCard(k + 1, j.nom, j.elo);
+      if (team) {
+        if (tm) { d.classList.add("picked"); d.querySelector(".tags").prepend(el("span", "teamtag", "É" + (tm.k + 1))); if (out.has(tm.t.id)) d.classList.add("out"); }
+      } else {
+        if (out.has(j.id)) d.classList.add("out");
+        if (isAdmin && placementActive() && placed.has(j.id)) d.classList.add("placed");
+      }
+      if (isAdmin) { d.classList.add("clickable"); d.addEventListener("click", () => (team ? toggleTeamMember(j.id) : placeEntrant(j.id))); }
+      grid.append(d);
+    });
+    // équipes
+    const tg = $("teamGrid"); tg.replaceChildren();
+    if (team) {
+      const eqs = (state.equipes || []).map(teamInfo);
+      if (!eqs.length) { const p0 = el("p", "empty", isAdmin ? "Aucune équipe : clique sur les joueurs pour les regrouper, ou « Former les équipes »." : "Les équipes seront formées par les organisateurs."); p0.style.gridColumn = "1 / -1"; tg.append(p0); }
+      eqs.forEach((t, k) => {
+        const d = playerCard(k + 1, "Équipe " + (k + 1), t.elo, t.complete ? t.membres.map((j) => j.nom).join(" & ") : `${t.membres.map((j) => j.nom).join(" & ")} + … (${t.membres.length}/${teamSize()})`);
+        d.querySelector(".membres").classList.add("wrap");
+        if (!t.complete) d.classList.add("forming");
+        if (out.has(t.id)) d.classList.add("out");
+        if (isAdmin && t.complete && placementActive() && placed.has(t.id)) d.classList.add("placed");
+        if (isAdmin && t.complete) { d.classList.add("clickable"); d.title = "Clique pour placer l'équipe dans le bracket"; d.addEventListener("click", () => placeEntrant(t.id)); }
+        tg.append(d);
+      });
+    }
+    $("clickHint").textContent = team
+      ? `Clique sur ${teamSize()} joueurs pour les mettre dans la même équipe (reclique pour retirer). Ensuite, clique sur 2 équipes pour les faire s'affronter dans le bracket.`
+      : "Clique sur 2 joueurs pour les faire s'affronter dans le bracket (reclique pour retirer un joueur du bracket).";
+  }
+  const placementActive = () => !state.rounds.length || placementMode;
+
+  // ---------- formation des équipes et placement au clic ----------
+  const inBracket = (id) => state.rounds.some((r) => r.some((m) => m.a === id || m.b === id));
+  function toggleTeamMember(pid) {
+    const eqs = state.equipes || (state.equipes = []);
+    const cur = eqs.find((t) => t.membres.includes(pid));
+    if (cur) {
+      if (inBracket(cur.id) && !confirm("Cette équipe est dans le bracket : la défaire la retire du bracket. Continuer ?")) return;
+      cur.membres = cur.membres.filter((x) => x !== pid);
+      if (!cur.membres.length) state.equipes = eqs.filter((t) => t !== cur);
+    } else {
+      let open = eqs.find((t) => t.membres.length < teamSize());
+      if (!open) { open = { id: "t_" + uid(), membres: [] }; eqs.push(open); }
+      open.membres.push(pid);
+      if (open.membres.length === teamSize()) toast(`Équipe formée : ${teamInfo(open).nom}`);
+    }
+    rebuild(); if (state.live && !liveMatch()) state.live = null; commit();
+  }
+  function autoTeams() {
+    const size = teamSize();
+    const free = state.joueurs.filter((j) => !(state.equipes || []).some((t) => t.membres.length === size && t.membres.includes(j.id)));
+    const keep = (state.equipes || []).filter((t) => t.membres.length === size);
+    const nb = Math.floor(free.length / size);
+    if (!nb) { toast("Pas assez de joueurs libres pour former une équipe"); return; }
+    // répartition « serpent » par élo : les équipes ont un niveau moyen proche
+    const sorted = [...free].sort((x, y) => (+y.elo || 0) - (+x.elo || 0));
+    const teams = Array.from({ length: nb }, () => ({ id: "t_" + uid(), membres: [] }));
+    sorted.slice(0, nb * size).forEach((j, k) => { const row = Math.floor(k / nb), col = k % nb; teams[row % 2 ? nb - 1 - col : col].membres.push(j.id); });
+    state.equipes = keep.concat(teams);
+    const left = free.length - nb * size;
+    rebuild(); commit();
+    toast(`${nb} équipe${nb > 1 ? "s" : ""} formée${nb > 1 ? "s" : ""}` + (left ? ` · ${left} joueur${left > 1 ? "s" : ""} sans équipe` : ""));
+  }
+  // ordre de remplissage des matchs (réparti dans tout le bracket)
+  function fillOrder(n) { const bits = Math.log2(n); return Array.from({ length: n }, (_, i) => parseInt(i.toString(2).padStart(bits, "0").split("").reverse().join("") || "0", 2)); }
+  let halfMatch = null;   // match où le dernier joueur cliqué attend son adversaire
+  function placeEntrant(id) {
+    if (!state.rounds.length) {
+      if (entrants().length < 2) { toast(isTeam() ? "Forme d'abord au moins 2 équipes" : "Il faut au moins 2 joueurs"); return; }
+      generate("manuel"); placementMode = true; halfMatch = null;
+    } else if (!placementMode) { toast("Clique sur « Modifier le placement » pour changer le bracket"); return; }
+    const R0 = state.rounds[0];
+    for (const m of R0) for (const sd of ["a", "b"]) if (m[sd] === id) {   // déjà placé : on le retire
+      m[sd] = null; m.w = null; m.bye = false; m.sa = m.sb = ""; rebuild(); commit(); return;
+    }
+    let m = halfMatch !== null && R0[halfMatch] && (!!R0[halfMatch].a !== !!R0[halfMatch].b) ? R0[halfMatch] : null;
+    if (m) { if (!m.a) m.a = id; else m.b = id; halfMatch = null; toast(`${nameOf(m.a)} contre ${nameOf(m.b)}`); }
+    else {
+      const k = fillOrder(R0.length).find((i) => !R0[i].a && !R0[i].b);
+      if (k === undefined) { toast("Le bracket est plein : supprime-le et recommence pour l'agrandir"); return; }
+      R0[k].a = id; halfMatch = k;
+    }
+    rebuild(); commit();
+  }
+
+  // ---------- traits du bracket : chaque match relié au match suivant ----------
+  function drawLines() {
+    const B = $("bracket"); const old = B.querySelector("svg.lines"); if (old) old.remove();
+    const cols = [...B.querySelectorAll(".round")]; if (cols.length < 2) return;
+    const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("class", "lines"); svg.setAttribute("width", B.scrollWidth); svg.setAttribute("height", B.scrollHeight);
+    const base = B.getBoundingClientRect();
+    const boxes = cols.map((c) => [...c.querySelectorAll(".matches > .match")]);
+    for (let r = 1; r < boxes.length; r++) boxes[r].forEach((tgt, i) => {
+      const t = tgt.getBoundingClientRect(), ty = t.top + t.height / 2 - base.top, tx = t.left - base.left;
+      [boxes[r - 1][2 * i], boxes[r - 1][2 * i + 1]].forEach((src, k) => {
+        if (!src || src.classList.contains("ghost")) return;
+        const f = src.getBoundingClientRect(), fx = f.right - base.left, fy = f.top + f.height / 2 - base.top, mx = (fx + tx) / 2;
+        const path = document.createElementNS(NS, "path");
+        path.setAttribute("d", `M${fx},${fy} H${mx} V${ty} H${tx}`);
+        const done = (state.rounds[r - 1][2 * i + k] || {}).w;
+        path.setAttribute("fill", "none"); path.setAttribute("stroke", done ? "#8A5CF6" : "#3A3480"); path.setAttribute("stroke-width", "2");
+        svg.append(path);
+      });
+    });
+    B.prepend(svg);
+  }
+  window.addEventListener("resize", () => requestAnimationFrame(drawLines));
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => drawLines());
 
   // ---------- inscriptions ----------
   let inscriptions = [];
@@ -361,13 +481,12 @@
       const ok = el("button", "btn primary small", "✓ Valider");
       ok.addEventListener("click", async () => {
         if (state.joueurs.some((j) => j.nom.toLowerCase() === ins.pseudo.toLowerCase())) { toast("Déjà dans les participants"); }
-        else { state.joueurs.push({ id: "i_" + ins.id, nom: ins.pseudo, elo: ins.elo, membres: ins.membres || "" }); commit(); }
+        else { state.joueurs.push({ id: "i_" + ins.id, nom: ins.pseudo, elo: ins.elo }); commit(); }
         await store.setInscription(ins.id, "valide"); refreshInscriptions();
       });
       const no = el("button", "btn danger small", "✕");
       no.title = "Refuser";
       no.addEventListener("click", async () => { await store.deleteInscription(ins.id); refreshInscriptions(); });
-      if (ins.membres) { name.textContent = `${ins.pseudo} (${ins.membres})`; name.title = name.textContent; }
       const info = el("span", "tags");
       const dc = discords[ins.id]; if (dc) { const d = el("span", "dc", "@" + dc); d.title = "Discord : " + dc; info.append(d); }
       const rb = rankBadge(ins.elo); if (rb) info.append(rb);
@@ -384,20 +503,13 @@
     if (!DISCORD_RE.test(discord)) { msg.textContent = "Pseudo Discord invalide : ton nom d'utilisateur (minuscules, chiffres, « _ » et « . », sans le #)."; return; }
     if (pseudo.length < 2 || isNaN(elo) || elo < 0 || elo > 4000) { msg.textContent = "Vérifie ton pseudo et ton élo (entre 0 et 4000)."; return; }
     if (!/^[A-Za-z0-9À-ÿ _.\-]+$/.test(pseudo)) { msg.textContent = "Pseudo : lettres, chiffres, espaces, « _ », « . » et « - » uniquement."; return; }
-    let membres = "";
-    if (teamSize() > 1) {
-      const ms = parseMembres($("inMembres").value);
-      if (ms.length !== teamSize() || !ms.every((x) => MEMBRE_RE.test(x))) { msg.textContent = `Indique les ${teamSize()} pseudos de l'équipe, séparés par des virgules.`; return; }
-      membres = ms.join(", ");
-    }
-    if (state.joueurs.some((j) => j.nom.toLowerCase() === pseudo.toLowerCase())) { msg.textContent = "Ce nom est déjà inscrit."; return; }
+    if (state.joueurs.some((j) => j.nom.toLowerCase() === pseudo.toLowerCase())) { msg.textContent = "Ce pseudo est déjà inscrit."; return; }
     const btn = $("signupForm").querySelector("button"); btn.disabled = true;
-    const r = await store.addInscription(pseudo, elo, discord, membres);
+    const r = await store.addInscription(pseudo, elo, discord, "");
     btn.disabled = false;
     if (r === "ok") { msg.textContent = `Merci ${pseudo} ! Ton inscription est en attente de validation.`; msg.className = "hint ok"; $("signupForm").reset(); $("eloRank").replaceChildren(); refreshInscriptions(); }
     else if (r === "discord") msg.textContent = "Pseudo Discord invalide : ton nom d'utilisateur (minuscules, chiffres, « _ » et « . »).";
-    else if (r === "equipe") msg.textContent = `Indique les ${teamSize()} pseudos de l'équipe, séparés par des virgules.`;
-    else if (r === "doublon") msg.textContent = "Ce nom est déjà inscrit ou en attente.";
+    else if (r === "doublon") msg.textContent = "Ce pseudo est déjà inscrit ou en attente.";
     else if (r === "spam") msg.textContent = "Beaucoup d'inscriptions en même temps : réessaie dans une minute.";
     else msg.textContent = "Inscription impossible pour le moment (inscriptions fermées ?).";
   });
@@ -423,19 +535,15 @@
       eloIn.addEventListener("change", () => { const v = parseInt(eloIn.value, 10); j.elo = isNaN(v) ? null : v; commit(); });
       const del = el("button", "btn danger", "✕"); del.title = "Retirer ce joueur";
       del.addEventListener("click", () => {
-        if (state.rounds.length && !confirm(`Retirer ${j.nom} ? Il disparaîtra aussi du bracket.`)) return;
-        state.joueurs = state.joueurs.filter((x) => x.id !== j.id); rebuild(); commit();
+        if ((state.rounds.length || (state.equipes || []).some((t) => t.membres.includes(j.id))) && !confirm(`Retirer ${j.nom} ? Il disparaîtra aussi de son équipe et du bracket.`)) return;
+        state.joueurs = state.joueurs.filter((x) => x.id !== j.id);
+        state.equipes = (state.equipes || []).map((t) => ({ ...t, membres: t.membres.filter((x) => x !== j.id) })).filter((t) => t.membres.length);
+        rebuild(); commit();
         if (typeof j.id === "string" && j.id.startsWith("i_")) store.deleteInscription(j.id.slice(2)).then(refreshInscriptions);
       });
       const dc = discordOfPlayer(j);
       const dcs = el("span", "dc", dc ? "@" + dc : ""); dcs.title = dc ? "Discord : " + dc : "";
-      const items = [el("span", "n", String(k + 1)), inp];
-      if (teamSize() > 1) {
-        const mi = el("input", "in"); mi.value = j.membres || ""; mi.maxLength = 120; mi.placeholder = "joueurs";
-        mi.addEventListener("change", () => { j.membres = parseMembres(mi.value).join(", "); commit(); });
-        items.push(mi);
-      }
-      row.append(...items, dcs, eloIn, del);
+      row.append(el("span", "n", String(k + 1)), inp, dcs, eloIn, del);
       list.append(row);
     });
   }
@@ -443,8 +551,7 @@
     const v = $("inNewPlayer").value.trim(); if (!v) return;
     if (state.joueurs.some((j) => j.nom.toLowerCase() === v.toLowerCase())) { toast("Ce pseudo est déjà inscrit"); return; }
     const e = parseInt($("inNewElo").value, 10);
-    const mb = teamSize() > 1 ? parseMembres($("inNewMembres").value).join(", ") : "";
-    state.joueurs.push({ id: uid(), nom: v, elo: isNaN(e) ? null : e, membres: mb }); $("inNewPlayer").value = ""; $("inNewElo").value = ""; $("inNewMembres").value = "";
+    state.joueurs.push({ id: uid(), nom: v, elo: isNaN(e) ? null : e }); $("inNewPlayer").value = ""; $("inNewElo").value = "";
     if (state.rounds.length) toast("Joueur ajouté. Regénère le bracket pour l'y placer.");
     commit(); $("inNewPlayer").focus();
   }
@@ -481,19 +588,25 @@
   $("inDate").addEventListener("change", (e) => { state.date = e.target.value.trim(); commit(); });
   document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => {
     if (b.dataset.mode === (state.mode || "1v1")) return;
-    if ((state.joueurs.length || inscriptions.length) && !confirm("Changer de mode alors qu'il y a déjà des inscrits ? Fais « Nouveau tournoi » si les inscriptions ne correspondent plus.")) return;
-    state.mode = b.dataset.mode; commit();
+    if ((state.rounds.length || (state.equipes || []).length) && !confirm("Changer de mode défait les équipes et supprime le bracket (les joueurs restent). Continuer ?")) return;
+    state.mode = b.dataset.mode; state.equipes = []; state.rounds = []; state.live = null; placementMode = false; commit();
   }));
   document.querySelectorAll("[data-bo]").forEach((b) => b.addEventListener("click", () => { state.bo = +b.dataset.bo; commit(); }));
   document.querySelectorAll("[data-status]").forEach((b) => b.addEventListener("click", () => { state.statut = b.dataset.status; commit(); }));
   $("btnPlacement").onclick = () => { placementMode = !placementMode; render(); };
+  $("btnAutoTeams").onclick = autoTeams;
+  $("btnClearTeams").onclick = () => {
+    if (!(state.equipes || []).length) return;
+    if (!confirm("Défaire toutes les équipes ? Le bracket sera supprimé.")) return;
+    state.equipes = []; state.rounds = []; state.live = null; placementMode = false; commit();
+  };
   $("btnGenerate").onclick = () => {
-    if (state.joueurs.length < 2) { toast("Il faut au moins 2 joueurs"); return; }
+    if (entrants().length < 2) { toast(isTeam() ? "Forme d'abord au moins 2 équipes complètes" : "Il faut au moins 2 joueurs"); return; }
     const played = state.rounds.some((r) => r.some((m) => m.w && m.a && m.b));
     if (played && !confirm("Des résultats existent déjà. Regénérer le bracket les effacera. Continuer ?")) return;
     const mode = (document.querySelector('input[name="seed"]:checked') || {}).value || "elo";
     generate(mode);
-    placementMode = mode === "manuel";
+    placementMode = mode === "manuel"; halfMatch = null;
     state.live = null;
     if (state.statut === "inscriptions") state.statut = "en_cours";
     commit(); toast("Bracket généré");
@@ -502,7 +615,7 @@
     if (!confirm("Effacer tous les résultats et scores ?")) return;
     state.rounds.forEach((r) => r.forEach((m) => { m.w = null; m.sa = ""; m.sb = ""; })); state.live = null; rebuild(); commit();
   };
-  $("btnClearBracket").onclick = () => { if (confirm("Supprimer le bracket ? Les participants sont conservés.")) { state.rounds = []; state.live = null; commit(); } };
+  $("btnClearBracket").onclick = () => { if (confirm("Supprimer le bracket ? Les participants sont conservés.")) { state.rounds = []; state.live = null; placementMode = false; halfMatch = null; commit(); } };
   $("btnNewTournament").onclick = async () => {
     if (!confirm("Nouveau tournoi : le bracket, les participants et TOUTES les inscriptions seront effacés. Continuer ?")) return;
     if (!confirm("Sûr ? C'est définitif.")) return;

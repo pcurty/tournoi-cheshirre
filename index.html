@@ -71,7 +71,9 @@
   .round h3{font-size:13px;letter-spacing:2.5px;text-transform:uppercase;color:var(--muted);text-align:center;margin-bottom:20px;font-weight:700}
   .matches{display:flex;flex-direction:column;justify-content:space-around;flex:1;gap:24px}
   .match{position:relative;background:rgba(13,10,36,.8);border:2px solid #2B2670;border-radius:14px;overflow:visible}
-  .round:not(:last-child) .match::after{content:"";position:absolute;right:-36px;top:50%;width:34px;border-top:2px solid #3A3480}
+  .bracket{position:relative}
+  .bracket svg.lines{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;z-index:0}
+  .bracket .round{position:relative;z-index:1}
   .slot{display:flex;align-items:center;gap:8px;padding:9px 12px;min-height:40px}
   .slot + .slot{border-top:1px solid #2B2670}
   .slot .name{flex:1;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -110,10 +112,19 @@
   .slot-sel{flex:1;min-width:0;padding:4px 6px;border-radius:8px;border:2px solid #3A3480;background:var(--bg);color:var(--text);font:500 14px 'Poppins',sans-serif;cursor:pointer}
   .team-only{display:none}
   body.team .team-only{display:block}
-  body.team .row .team-only{display:block}
-  .membres-wrap{grid-column:1 / -1}
   .membres{display:block;font-size:12px;color:var(--muted);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .player .pwrap{flex:1;min-width:0}
+  body.admin .player.clickable{cursor:pointer;transition:.12s}
+  body.admin .player.clickable:hover{border-color:var(--p);background:rgba(138,92,246,.14)}
+  .player.picked{border-color:var(--p2);background:rgba(138,92,246,.18)}
+  .player.placed{border-style:dashed;border-color:var(--p2)}
+  .player .teamtag{font-size:11px;font-weight:700;color:#fff;background:var(--p3);border-radius:6px;padding:1px 6px;flex:none}
+  .player.forming{border-style:dashed}
+  .sub{font-size:14px;font-weight:700;color:var(--muted);letter-spacing:1.5px;text-transform:uppercase;margin:18px 0 10px}
+  .tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  .player{flex-wrap:wrap;row-gap:6px}
+  .player .pwrap{flex:1 1 110px;min-width:0}
+  .player .membres.wrap{white-space:normal}
+  body.team .round{min-width:250px}
   .player .pwrap .pn{display:block}
   .win-btn{flex:none;width:28px;height:26px;border-radius:8px;border:2px solid #3A3480;background:var(--bg);color:var(--muted);font:700 13px 'Poppins',sans-serif;cursor:pointer;padding:0}
   .win-btn:hover{border-color:var(--p);color:var(--p)}
@@ -259,7 +270,6 @@
         <div class="edit-list" id="editList"></div>
         <div class="row">
           <input class="in" id="inNewPlayer" maxlength="32" placeholder="Pseudo du joueur" style="flex:1;min-width:140px">
-          <input class="in team-only" id="inNewMembres" maxlength="120" placeholder="Joueurs (séparés par des virgules)" style="flex:1.4;min-width:160px">
           <input class="in" id="inNewElo" type="number" min="0" max="4000" placeholder="Élo" style="width:90px">
           <button class="btn primary" id="btnAdd">Ajouter</button>
         </div>
@@ -280,8 +290,6 @@
       <div><label class="f" for="inElo"><span id="lblElo">Élo (ranked 1v1)</span><span id="eloRank"></span></label>
         <input class="in" id="inElo" type="number" min="0" max="4000" required placeholder="ex : 1450"></div>
       <div class="signup-btn"><button class="btn primary" type="submit">Je m'inscris</button></div>
-      <div class="team-only membres-wrap"><label class="f" for="inMembres" id="lblMembres">Pseudos des joueurs de l'équipe</label>
-        <input class="in" id="inMembres" maxlength="120" placeholder="ex : Joueur1, Joueur2"></div>
     </form>
     <p class="hint" id="signupMsg">Ton inscription sera validée par l'équipe avant le début du tournoi. Ton pseudo Discord n'est visible que par les organisateurs (pour te contacter).</p>
     <div id="pendingPublic" class="hint"></div>
@@ -290,7 +298,18 @@
 
   <section class="card" id="participants">
     <h2><svg viewBox="-12 -34 24 22"><path d="M0,-32 C-6,-25 -9,-22 -6,-19 C-4,-17 -1,-18 0,-20 C1,-18 4,-17 6,-19 C9,-22 6,-25 0,-32 Z M-1.5,-20 L-3,-15 L3,-15 L1.5,-20 Z" fill="#B98CFF"/></svg>Participants</h2>
+    <div class="admin-only tools-wrap">
+      <div class="tools">
+        <button class="btn small team-only" id="btnAutoTeams">🎲 Former les équipes (équilibrées par élo)</button>
+        <button class="btn small danger team-only" id="btnClearTeams">Défaire les équipes</button>
+      </div>
+      <p class="hint" id="clickHint" style="margin:0 0 12px"></p>
+    </div>
     <div class="players" id="playerGrid"></div>
+    <div class="team-only">
+      <div class="sub">Équipes</div>
+      <div class="players" id="teamGrid"></div>
+    </div>
   </section>
 
   <section class="card" id="bracketCard">
