@@ -22,6 +22,7 @@
   const cleanDiscord = (v) => (v || "").trim().replace(/^@/, "").toLowerCase();
   let state = EMPTY();
   let isAdmin = false;
+  let placementMode = false;   // affiche les menus de placement au 1er tour (admin)
 
   // ---------- stockage : Supabase (en ligne) ou navigateur (démo) ----------
   const CFG = window.TOURNOI_CONFIG || {};
@@ -244,12 +245,18 @@
     $("bracketEmpty").classList.toggle("hidden", state.rounds.length > 0);
     const total = state.rounds.length;
     const live = liveMatch();
+    const showPlacement = isAdmin && placementMode;
+    const hasByes = total > 1 && state.rounds[0].some((m) => m.bye || m.dead);
+    $("btnPlacement").textContent = placementMode ? "✅ Placement terminé" : "✏️ Modifier le placement";
+    $("btnPlacement").classList.toggle("hidden", !total);
     state.rounds.forEach((round, r) => {
       const col = el("div", "round");
-      col.append(el("h3", null, roundName(r, total)));
+      col.append(el("h3", null, r === 0 && hasByes && !showPlacement ? "Tour préliminaire" : roundName(r, total)));
       const list = el("div", "matches");
       round.forEach((m, i) => {
         const isLive = live === m;
+        // 1er tour : les matchs sans adversaire (exempts) sont invisibles, le joueur apparaît directement au tour suivant
+        if (r === 0 && total > 1 && !showPlacement && (m.bye || m.dead)) { const g = el("div", "match ghost"); for (let k = 0; k < 2; k++) { const sl = el("div", "slot"); sl.append(el("span", "name", "·")); g.append(sl); } list.append(g); return; }
         const box = el("div", "match" + (r === total - 1 ? " final" : "") + (isLive ? " live" : ""));
         if (isLive) box.append(el("span", "live-tag", "EN COURS"));
         if (isAdmin && m.a && m.b && !m.w) {
@@ -265,7 +272,7 @@
           if (isBye) s.classList.add("bye"); else if (!pid) s.classList.add("tbd");
           if (pid && m.w) s.classList.add(m.w === pid ? "win" : "lose");
           const played = m.w && m.a && m.b;
-          if (isAdmin && r === 0 && !played) {
+          if (showPlacement && r === 0 && !played) {
             const sel = el("select", "slot-sel");
             sel.append(new Option("— exempt / vide —", ""));
             [...state.joueurs].sort((x, y) => x.nom.localeCompare(y.nom)).forEach((j) => sel.append(new Option(j.nom + (j.elo != null && j.elo !== "" ? ` (${j.elo})` : ""), j.id)));
@@ -479,11 +486,14 @@
   }));
   document.querySelectorAll("[data-bo]").forEach((b) => b.addEventListener("click", () => { state.bo = +b.dataset.bo; commit(); }));
   document.querySelectorAll("[data-status]").forEach((b) => b.addEventListener("click", () => { state.statut = b.dataset.status; commit(); }));
+  $("btnPlacement").onclick = () => { placementMode = !placementMode; render(); };
   $("btnGenerate").onclick = () => {
     if (state.joueurs.length < 2) { toast("Il faut au moins 2 joueurs"); return; }
     const played = state.rounds.some((r) => r.some((m) => m.w && m.a && m.b));
     if (played && !confirm("Des résultats existent déjà. Regénérer le bracket les effacera. Continuer ?")) return;
-    generate((document.querySelector('input[name="seed"]:checked') || {}).value || "elo");
+    const mode = (document.querySelector('input[name="seed"]:checked') || {}).value || "elo";
+    generate(mode);
+    placementMode = mode === "manuel";
     state.live = null;
     if (state.statut === "inscriptions") state.statut = "en_cours";
     commit(); toast("Bracket généré");

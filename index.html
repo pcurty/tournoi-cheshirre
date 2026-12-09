@@ -118,6 +118,7 @@
   .win-btn{flex:none;width:28px;height:26px;border-radius:8px;border:2px solid #3A3480;background:var(--bg);color:var(--muted);font:700 13px 'Poppins',sans-serif;cursor:pointer;padding:0}
   .win-btn:hover{border-color:var(--p);color:var(--p)}
   .slot.win .win-btn{background:var(--p2);border-color:var(--p2);color:#fff}
+  .match.ghost{visibility:hidden}
   .score-in{width:42px;padding:3px 4px;border-radius:8px;border:2px solid #3A3480;background:var(--bg);text-align:center;font-weight:700}
 
   /* ---------- admin ---------- */
@@ -244,10 +245,11 @@
           <button class="btn primary" id="btnGenerate">Générer le bracket</button>
           <button class="btn" id="btnResetResults">Effacer les résultats</button>
           <button class="btn danger" id="btnClearBracket">Supprimer le bracket</button>
+          <button class="btn hidden" id="btnPlacement">✏️ Modifier le placement</button>
         </div>
         <div class="row"><button class="btn danger" id="btnNewTournament">🔄 Nouveau tournoi (tout remettre à zéro)</button></div>
         <p class="hint">Efface le bracket, les participants et toutes les inscriptions : tout le monde pourra se réinscrire.</p>
-        <p class="hint">Pendant un match : <b style="color:#FF4D6D">▶ EN COURS</b>, tu entres le score au fur et à mesure, puis <b style="color:#FF4D6D">■ STOP</b> : celui qui a le plus de manches passe tout seul au tour suivant. Le bouton <b>✓</b> permet aussi de désigner un gagnant directement (reclique pour annuler). Au 1er tour, les menus déroulants servent à placer ou échanger les joueurs.</p>
+        <p class="hint">Pendant un match : <b style="color:#FF4D6D">▶ EN COURS</b>, tu entres le score au fur et à mesure, puis <b style="color:#FF4D6D">■ STOP</b> : celui qui a le plus de manches passe tout seul au tour suivant. Le bouton <b>✓</b> permet aussi de désigner un gagnant directement (reclique pour annuler). « Modifier le placement » affiche des menus au 1er tour pour placer ou échanger les joueurs.</p>
         <p class="hint">Le match en cours est mis en avant pour tout le monde, avec le score en direct.</p>
       </div>
       <div>
