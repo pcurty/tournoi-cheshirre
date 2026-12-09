@@ -61,7 +61,28 @@
 
   /* ---------- champion ---------- */
   .champion{display:flex;align-items:center;gap:20px;border-color:var(--gold);background:linear-gradient(90deg,rgba(245,197,66,.16),rgba(23,20,63,.75) 60%)}
-  .champion svg{width:96px;height:96px;flex:none}
+  section.card.champion{position:relative;overflow:hidden;border-color:var(--gold);animation:champGlow 2.6s ease-in-out infinite}
+  @keyframes champGlow{0%,100%{box-shadow:0 0 0 rgba(245,197,66,0)}50%{box-shadow:0 0 34px rgba(245,197,66,.35)}}
+  .champion svg{width:118px;height:118px;flex:none;overflow:visible}
+  .champ-cat .cat-bob{transform-box:fill-box;transform-origin:50% 100%;animation:catBob 1.6s ease-in-out infinite}
+  @keyframes catBob{0%,100%{transform:translateY(0) rotate(0)}25%{transform:translateY(-4px) rotate(-4deg)}75%{transform:translateY(-4px) rotate(4deg)}}
+  .champ-cat .crown-bounce{transform-box:fill-box;transform-origin:50% 100%;animation:crownBounce 1.6s ease-in-out infinite}
+  @keyframes crownBounce{0%,100%{transform:translateY(0) rotate(-7deg)}50%{transform:translateY(-9px) rotate(7deg)}}
+  .champ-cat .ear-l,.champ-cat .ear-r{transform-box:fill-box;animation:earWig 1.6s ease-in-out infinite}
+  .champ-cat .ear-l{transform-origin:100% 100%}.champ-cat .ear-r{transform-origin:0 100%;animation-delay:.1s}
+  @keyframes earWig{0%,60%,100%{transform:rotate(0)}70%{transform:rotate(-8deg)}80%{transform:rotate(6deg)}}
+  .champ-cat .mouth{transform-box:fill-box;transform-origin:50% 0;animation:laugh .8s ease-in-out infinite}
+  @keyframes laugh{50%{transform:scaleY(1.15)}}
+  .champ-cat .gem-glint{animation:glint 1.6s infinite}
+  @keyframes glint{0%,70%,100%{opacity:0}80%{opacity:1}}
+  .champ-cat .sp{transform-box:fill-box;transform-origin:center;animation:twinkle 1.8s ease-in-out infinite;opacity:0}
+  .champ-cat .s2{animation-delay:.35s}.champ-cat .s3{animation-delay:.7s}.champ-cat .s4{animation-delay:1.05s}.champ-cat .s5{animation-delay:1.4s}
+  @keyframes twinkle{0%,100%{opacity:0;scale:.2}50%{opacity:1;scale:1.15;rotate:45deg}}
+  #championName{background:linear-gradient(90deg,#fff 0%,#F5C542 40%,#fff 60%,#fff 100%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shimmer 3.2s linear infinite}
+  @keyframes shimmer{from{background-position:100% 0}to{background-position:-150% 0}}
+  .confetti{position:absolute;top:-12px;width:8px;height:12px;border-radius:2px;pointer-events:none;animation:confetti 1.9s cubic-bezier(.2,.6,.4,1) forwards}
+  @keyframes confetti{to{transform:translate(var(--dx),240px) rotate(var(--rot));opacity:0}}
+  @media (prefers-reduced-motion:reduce){.champion,.champ-cat *,#championName{animation:none!important}.champ-cat .sp{opacity:0}}
   .champion small{color:var(--gold);letter-spacing:3px;font-weight:700;text-transform:uppercase;font-size:13px}
   .champion b{display:block;font-size:clamp(26px,4vw,40px);line-height:1.1}
 
@@ -238,14 +259,27 @@
   </header>
 
   <section class="card champion hidden" id="champion">
-    <svg viewBox="-51 -76 102 116" aria-hidden="true">
-      <g transform="translate(0,-48) scale(1.3)"><path d="M-13,6 L-15,-8 L-7,-1 L0,-11 L7,-1 L15,-8 L13,6 Z" fill="#F5C542" stroke="#141B33" stroke-width="2.4" stroke-linejoin="round"/><circle cx="0" cy="1" r="2.8" fill="#E8456B" stroke="#141B33" stroke-width="1"/></g>
-      <g transform="translate(0,4) scale(.85)">
-        <path d="M-40,-18 L-34,-58 L-10,-36 Z" fill="#33457D" stroke="#141B33" stroke-width="3" stroke-linejoin="round"/>
-        <path d="M40,-18 L34,-58 L10,-36 Z" fill="#33457D" stroke="#141B33" stroke-width="3" stroke-linejoin="round"/>
-        <ellipse cx="0" cy="0" rx="44" ry="38" fill="#33457D" stroke="#141B33" stroke-width="3"/>
-        <path d="M-26,-5 Q-17,-17 -8,-5 M8,-5 Q17,-17 26,-5" stroke="#F5C542" stroke-width="5" fill="none" stroke-linecap="round"/>
-        <path d="M-32,4 Q0,20 32,4 Q0,42 -32,4 Z" fill="#fff" stroke="#141B33" stroke-width="3" stroke-linejoin="round"/>
+    <svg class="champ-cat" viewBox="-62 -82 124 126" aria-hidden="true">
+      <g class="sparkles" fill="#F5C542">
+        <path class="sp s1" transform="translate(-48,-52)" d="M0,-7 L1.8,-1.8 L7,0 L1.8,1.8 L0,7 L-1.8,1.8 L-7,0 L-1.8,-1.8 Z"/>
+        <path class="sp s2" transform="translate(50,-40)" d="M0,-6 L1.5,-1.5 L6,0 L1.5,1.5 L0,6 L-1.5,1.5 L-6,0 L-1.5,-1.5 Z"/>
+        <path class="sp s3" transform="translate(-54,18)" d="M0,-5 L1.3,-1.3 L5,0 L1.3,1.3 L0,5 L-1.3,1.3 L-5,0 L-1.3,-1.3 Z"/>
+        <path class="sp s4" transform="translate(52,24)" d="M0,-7 L1.8,-1.8 L7,0 L1.8,1.8 L0,7 L-1.8,1.8 L-7,0 L-1.8,-1.8 Z"/>
+        <path class="sp s5" transform="translate(24,-74)" d="M0,-5 L1.3,-1.3 L5,0 L1.3,1.3 L0,5 L-1.3,1.3 L-5,0 L-1.3,-1.3 Z"/>
+      </g>
+      <g class="cat-bob">
+        <g transform="translate(0,4) scale(.85)">
+          <path class="ear-l" d="M-40,-18 L-34,-58 L-10,-36 Z" fill="#33457D" stroke="#141B33" stroke-width="3" stroke-linejoin="round"/>
+          <path class="ear-r" d="M40,-18 L34,-58 L10,-36 Z" fill="#33457D" stroke="#141B33" stroke-width="3" stroke-linejoin="round"/>
+          <ellipse cx="0" cy="0" rx="44" ry="38" fill="#33457D" stroke="#141B33" stroke-width="3"/>
+          <path d="M-26,-5 Q-17,-17 -8,-5 M8,-5 Q17,-17 26,-5" stroke="#F5C542" stroke-width="5" fill="none" stroke-linecap="round"/>
+          <ellipse class="blush" cx="-27" cy="8" rx="6" ry="3.5" fill="#E8456B" opacity=".55"/>
+          <ellipse class="blush" cx="27" cy="8" rx="6" ry="3.5" fill="#E8456B" opacity=".55"/>
+          <path class="mouth" d="M-32,4 Q0,20 32,4 Q0,42 -32,4 Z" fill="#fff" stroke="#141B33" stroke-width="3" stroke-linejoin="round"/>
+        </g>
+      </g>
+      <g class="crown-bounce">
+        <g transform="translate(0,-48) scale(1.3)"><path d="M-13,6 L-15,-8 L-7,-1 L0,-11 L7,-1 L15,-8 L13,6 Z" fill="#F5C542" stroke="#141B33" stroke-width="2.4" stroke-linejoin="round"/><circle cx="0" cy="1" r="2.8" fill="#E8456B" stroke="#141B33" stroke-width="1"/><circle class="gem-glint" cx="-0.8" cy="0.2" r="1" fill="#fff"/></g>
       </g>
     </svg>
     <div><small>Champion du tournoi</small><b id="championName"></b><div class="podium" id="podium"></div><div class="champ-reward hidden" id="champReward"></div></div>

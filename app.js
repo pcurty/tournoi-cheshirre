@@ -307,6 +307,7 @@
     $("champion").classList.toggle("hidden", !(final && final.w));
     if (final && final.w) {
       $("championName").textContent = nameOf(final.w);
+      if (lastChamp !== final.w) { lastChamp = final.w; confetti(); }
       const pod = $("podium"); pod.replaceChildren();
       const add = (label, ids) => { ids = ids.filter(Boolean); if (!ids.length) return; const sp = el("span", null, label + " : "); sp.append(el("b", null, ids.map(nameOf).join(", "))); pod.append(sp); };
       const loserOf = (m) => (m && m.w && m.a && m.b ? (m.w === m.a ? m.b : m.a) : null);
@@ -478,6 +479,22 @@
   }
   window.addEventListener("resize", () => requestAnimationFrame(drawLines));
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => drawLines());
+
+  // pluie de confettis quand un champion est désigné
+  let lastChamp = null;
+  function confetti() {
+    const box = $("champion"); if (!box || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const colors = ["#F5C542", "#B98CFF", "#8A5CF6", "#F2A65A", "#E8456B", "#FFFFFF"];
+    for (let k = 0; k < 46; k++) {
+      const c = el("span", "confetti");
+      c.style.left = (Math.random() * 100).toFixed(1) + "%";
+      c.style.background = colors[k % colors.length];
+      c.style.animationDelay = (Math.random() * 0.5).toFixed(2) + "s";
+      c.style.setProperty("--dx", ((Math.random() - 0.5) * 160).toFixed(0) + "px");
+      c.style.setProperty("--rot", ((Math.random() - 0.5) * 900).toFixed(0) + "deg");
+      box.append(c); setTimeout(() => c.remove(), 2600);
+    }
+  }
 
   // ---------- inscriptions ----------
   let inscriptions = [];
