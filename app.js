@@ -19,7 +19,6 @@
   const teamSize = () => ({ "2v2": 2, "3v3": 3 }[state.mode] || 1);
   const MEMBRE_RE = /^[A-Za-z0-9À-ÿ _.\-]{2,32}$/;
   const parseMembres = (v) => (v || "").split(",").map((x) => x.trim()).filter(Boolean);
-  const winsNeeded = () => Math.ceil((+state.bo || 1) / 2);
   const cleanDiscord = (v) => (v || "").trim().replace(/^@/, "").toLowerCase();
   let state = EMPTY();
   let isAdmin = false;
@@ -159,8 +158,14 @@
     return m && m.a && m.b && !m.w ? m : null;
   }
   function toggleLive(r, i) {
-    state.live = state.live && state.live.r === r && state.live.i === i ? null : { r, i };
-    commit();
+    const stopping = state.live && state.live.r === r && state.live.i === i;
+    if (!stopping) { state.live = { r, i }; commit(); return; }
+    // STOP : celui qui a le plus de manches gagnées passe au tour suivant
+    state.live = null;
+    const m = state.rounds[r][i];
+    const sa = parseInt(m.sa, 10) || 0, sb = parseInt(m.sb, 10) || 0;
+    if (sa !== sb) { setWinner(r, i, sa > sb ? m.a : m.b); toast(`${nameOf(sa > sb ? m.a : m.b)} passe au tour suivant`); }
+    else { commit(); toast("Égalité ou pas de score : choisis le gagnant avec ✓"); }
   }
   // placement à la main au 1er tour (échange si le joueur est déjà placé ailleurs)
   function placePlayer(i, side, pid) {
@@ -171,13 +176,10 @@
     if (state.live && !liveMatch()) state.live = null;
     commit();
   }
-  // score : le gagnant est désigné automatiquement quand il atteint le nombre de manches gagnantes (BO)
+  // score à la main pendant le match ; le gagnant est désigné au « STOP » (ou avec ✓)
   function setScore(r, i, sk, v) {
     const m = state.rounds[r][i];
     m[sk] = String(v).replace(/[^0-9]/g, "").slice(0, 1);
-    const sa = parseInt(m.sa, 10) || 0, sb = parseInt(m.sb, 10) || 0, need = winsNeeded();
-    const w = sa >= need && sa > sb ? m.a : sb >= need && sb > sa ? m.b : null;
-    if (w && m.w !== w) { m.w = null; setWinner(r, i, w); return; }
     commit();
   }
   function setWinner(r, i, pid) {
@@ -318,6 +320,7 @@
     if (live) {
       const side = (pid) => { const j = state.joueurs.find((x) => x.id === pid) || {}; const f = document.createDocumentFragment(); f.append(el("span", null, j.nom || "?")); const rb = rankBadge(j.elo); if (rb) f.append(rb); return f; };
       $("liveA").replaceChildren(side(live.a)); $("liveB").replaceChildren(side(live.b));
+      $("liveScore").textContent = (live.sa !== "" && live.sa != null) || (live.sb !== "" && live.sb != null) ? `${live.sa || 0} - ${live.sb || 0}` : "VS";
       $("liveRound").textContent = roundName(state.live.r, total);
     }
 
