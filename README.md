@@ -23,16 +23,6 @@ Connexion en bas de la page (« Connexion admin »).
 
 Le bouton « Copier les @Discord » permet de ping tous les participants d'un coup.
 
-## Sur le stream
-
-Dans OBS, ajoute une source navigateur avec cette adresse :
-
-```
-https://pcurty.github.io/tournoi-cheshirre/?obs=1
-```
-
-Elle affiche seulement le bracket, sur fond transparent, en 1920×1080.
-
 ## Modifier le site
 
 Tout ce qui est poussé sur `main` est mis en ligne automatiquement en une trentaine de secondes.
