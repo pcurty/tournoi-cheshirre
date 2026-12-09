@@ -105,6 +105,9 @@
   .dc{font-size:12px;color:#8F96F5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px}
   .edit-row .dc{flex:none;width:120px}
   .edit-row .in{min-width:0}
+  .podium{display:flex;gap:8px 18px;flex-wrap:wrap;margin-top:8px;font-size:14px;color:var(--muted)}
+  .podium span b{display:inline;font-size:inherit;color:var(--text);font-weight:700}
+  .slot-sel{flex:1;min-width:0;padding:4px 6px;border-radius:8px;border:2px solid #3A3480;background:var(--bg);color:var(--text);font:500 14px 'Poppins',sans-serif;cursor:pointer}
   .score-in{width:42px;padding:3px 4px;border-radius:8px;border:2px solid #3A3480;background:var(--bg);text-align:center;font-weight:700}
 
   /* ---------- admin ---------- */
@@ -186,7 +189,7 @@
         <path d="M-32,4 Q0,20 32,4 Q0,42 -32,4 Z" fill="#fff" stroke="#141B33" stroke-width="3" stroke-linejoin="round"/>
       </g>
     </svg>
-    <div><small>Champion du tournoi</small><b id="championName"></b></div>
+    <div><small>Champion du tournoi</small><b id="championName"></b><div class="podium" id="podium"></div></div>
   </section>
 
   <section class="card live-card hidden" id="liveCard">
@@ -213,12 +216,15 @@
         <label class="f">Placement dans le bracket</label>
         <label class="chk"><input type="radio" name="seed" value="elo" checked> Selon l'élo (les meilleurs ne se croisent qu'à la fin)</label>
         <label class="chk"><input type="radio" name="seed" value="hasard"> Au hasard</label>
+        <label class="chk"><input type="radio" name="seed" value="manuel"> À la main (vous placez chaque joueur)</label>
         <div class="row">
           <button class="btn primary" id="btnGenerate">Générer le bracket</button>
           <button class="btn" id="btnResetResults">Effacer les résultats</button>
           <button class="btn danger" id="btnClearBracket">Supprimer le bracket</button>
         </div>
-        <p class="hint">Dans le bracket, clique sur un joueur pour le désigner gagnant du match (reclique pour annuler). Les scores sont facultatifs.</p>
+        <div class="row"><button class="btn danger" id="btnNewTournament">🔄 Nouveau tournoi (tout remettre à zéro)</button></div>
+        <p class="hint">Efface le bracket, les participants et toutes les inscriptions : tout le monde pourra se réinscrire.</p>
+        <p class="hint">Dans le bracket, clique sur un joueur pour le désigner gagnant du match (reclique pour annuler). Les scores sont facultatifs. Au 1er tour, les menus déroulants permettent de placer ou d'échanger les joueurs.</p>
         <p class="hint">Le bouton <b style="color:#FF4D6D">▶ EN COURS</b> d'un match le met en avant pour tout le monde (reclique pour l'enlever). Il s'enlève tout seul quand tu désignes le gagnant.</p>
       </div>
       <div>
@@ -262,6 +268,7 @@
   <section class="card" id="bracketCard">
     <h2><svg viewBox="-12 -34 24 22"><path d="M0,-32 C-6,-25 -9,-22 -6,-19 C-4,-17 -1,-18 0,-20 C1,-18 4,-17 6,-19 C9,-22 6,-25 0,-32 Z M-1.5,-20 L-3,-15 L3,-15 L1.5,-20 Z" fill="#B98CFF"/></svg>Bracket</h2>
     <div class="bracket-wrap"><div class="bracket" id="bracket"></div></div>
+    <p class="hint admin-only" id="unplaced"></p>
     <p class="empty" id="bracketEmpty">Le bracket sera affiché ici dès que le tournoi commencera.</p>
   </section>
 

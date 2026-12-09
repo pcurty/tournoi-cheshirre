@@ -34,8 +34,8 @@
     },
     async save(s) {
       if (DEMO) { try { localStorage.setItem("cheshirre_tournoi", JSON.stringify(s)); } catch {} return true; }
-      const { error } = await sb.from("tournoi").update({ data: s, updated_at: new Date().toISOString() }).eq("id", 1);
-      if (error) { console.error(error); toast("Enregistrement refusé : es-tu bien connecté en admin ?"); return false; }
+      const { data, error } = await sb.from("tournoi").update({ data: s, updated_at: new Date().toISOString() }).eq("id", 1).select("id");
+      if (error || !data || !data.length) { console.error(error); toast("Enregistrement refusé : reconnecte-toi en admin"); return false; }
       return true;
     },
     // --- inscriptions publiques ---
@@ -76,6 +76,18 @@
       if (error) { console.error(error); toast("Action refusée"); return false; }
       return true;
     },
+    async deleteInscription(id) {
+      if (DEMO) { const l = (await store.listInscriptions()).filter((i) => i.id !== id); localStorage.setItem("cheshirre_inscriptions", JSON.stringify(l)); return true; }
+      const { error } = await sb.from("inscriptions").delete().eq("id", id);
+      if (error) { console.error(error); return false; }
+      return true;
+    },
+    async deleteAllInscriptions() {
+      if (DEMO) { localStorage.setItem("cheshirre_inscriptions", "[]"); return true; }
+      const { error } = await sb.from("inscriptions").delete().gte("created_at", "1970-01-01");
+      if (error) { console.error(error); toast("Impossible d'effacer les inscriptions"); return false; }
+      return true;
+    },
     subscribeInscriptions(cb) {
       if (DEMO) { window.addEventListener("storage", (e) => { if (e.key === "cheshirre_inscriptions") cb(); }); return; }
       sb.channel("inscriptions-live")
@@ -104,10 +116,10 @@
     if (!shuffle) { const elo = (id) => +((state.joueurs.find((j) => j.id === id) || {}).elo) || 0; ids.sort((x, y) => elo(y) - elo(x)); }
     if (shuffle) for (let i = ids.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [ids[i], ids[k]] = [ids[k], ids[i]]; }
     let size = 2; while (size < ids.length) size *= 2;
-    const order = seedOrder(size).map((s) => ids[s - 1] ?? null);
+    const order = mode === "manuel" ? Array(size).fill(null) : seedOrder(size).map((s) => ids[s - 1] ?? null);
     const rounds = [];
     const first = [];
-    for (let i = 0; i < size; i += 2) first.push({ a: order[i], b: order[i + 1], w: null, sa: "", sb: "" });
+    for (let i = 0; i < size; i += 2) first.push({ a: order[i], b: order[i + 1], w: null, sa: "", sb: "", bye: false });
     rounds.push(first);
     for (let n = size / 4; n >= 1; n /= 2) rounds.push(Array.from({ length: n }, () => ({ a: null, b: null, w: null, sa: "", sb: "" })));
     state.rounds = rounds;
@@ -122,11 +134,16 @@
         if (r > 0) { const p = R[r - 1]; m.a = p[2 * i].w; m.b = p[2 * i + 1].w; }
         if (m.a && !exists.has(m.a)) m.a = null;
         if (m.b && !exists.has(m.b)) m.b = null;
-        const byeA = r === 0 && !m.a, byeB = r === 0 && !m.b;
-        if (byeA && m.b) m.w = m.b;                 // passe directement (adversaire absent)
-        else if (byeB && m.a) m.w = m.a;
-        else if (m.w && m.w !== m.a && m.w !== m.b) m.w = null;
-        if (!m.a || !m.b) { if (!(r === 0 && (byeA || byeB))) m.w = null; }
+        // match « mort » : aucune chance d'avoir un joueur (cases vides au 1er tour)
+        m.dead = r === 0 ? !m.a && !m.b : R[r - 1][2 * i].dead && R[r - 1][2 * i + 1].dead;
+        const byeA = r === 0 ? !m.a : R[r - 1][2 * i].dead, byeB = r === 0 ? !m.b : R[r - 1][2 * i + 1].dead;
+        if (byeA && m.b) { m.w = m.b; m.bye = true; }          // passe directement (adversaire absent)
+        else if (byeB && m.a) { m.w = m.a; m.bye = true; }
+        else {
+          if (m.bye) { m.w = null; m.bye = false; }            // un 2e joueur vient d'être placé : le match doit se jouer
+          if (m.w && m.w !== m.a && m.w !== m.b) m.w = null;
+          if (!m.a || !m.b) m.w = null;
+        }
       });
     }
   }
@@ -138,6 +155,15 @@
   }
   function toggleLive(r, i) {
     state.live = state.live && state.live.r === r && state.live.i === i ? null : { r, i };
+    commit();
+  }
+  // placement à la main au 1er tour (échange si le joueur est déjà placé ailleurs)
+  function placePlayer(i, side, pid) {
+    const R0 = state.rounds[0], m = R0[i], prev = m[side];
+    if (pid) R0.forEach((x) => ["a", "b"].forEach((sd) => { if (x[sd] === pid && !(x === m && sd === side)) { x[sd] = prev; x.w = null; x.bye = false; x.sa = x.sb = ""; } }));
+    m[side] = pid || null; m.w = null; m.bye = false; m.sa = m.sb = "";
+    rebuild();
+    if (state.live && !liveMatch()) state.live = null;
     commit();
   }
   function setWinner(r, i, pid) {
@@ -208,14 +234,25 @@
         [["a", "sa"], ["b", "sb"]].forEach(([side, sk]) => {
           const pid = m[side];
           const s = el("div", "slot");
-          const isBye = r === 0 && !pid;
+          const isBye = !pid && (r === 0 || !!(state.rounds[r - 1][2 * i + (side === "a" ? 0 : 1)] || {}).dead);
           if (isBye) s.classList.add("bye"); else if (!pid) s.classList.add("tbd");
           if (pid && m.w) s.classList.add(m.w === pid ? "win" : "lose");
-          s.append(el("span", "name", pid ? nameOf(pid) : isBye ? "— exempt —" : "À déterminer"));
+          if (isAdmin && r === 0) {
+            const sel = el("select", "slot-sel");
+            sel.append(new Option("— exempt / vide —", ""));
+            [...state.joueurs].sort((x, y) => x.nom.localeCompare(y.nom)).forEach((j) => sel.append(new Option(j.nom + (j.elo != null && j.elo !== "" ? ` (${j.elo})` : ""), j.id)));
+            sel.value = pid || "";
+            sel.title = "Placer un joueur (échange s'il est déjà placé ailleurs)";
+            sel.addEventListener("click", (e) => e.stopPropagation());
+            sel.addEventListener("change", () => placePlayer(i, side, sel.value));
+            s.append(sel);
+          } else {
+            s.append(el("span", "name", pid ? nameOf(pid) : isBye ? "— exempt —" : "À déterminer"));
+          }
           if (isAdmin && pid && m.a && m.b) {
             s.classList.add("pickable");
             s.title = "Clique pour désigner le gagnant";
-            s.addEventListener("click", (e) => { if (e.target.tagName !== "INPUT") setWinner(r, i, pid); });
+            s.addEventListener("click", (e) => { if (e.target.tagName !== "INPUT" && e.target.tagName !== "SELECT") setWinner(r, i, pid); });
             const inp = el("input", "score-in"); inp.value = m[sk] || ""; inp.maxLength = 3; inp.placeholder = "-";
             inp.addEventListener("change", () => { m[sk] = inp.value.trim(); commit(); });
             s.append(inp);
@@ -232,7 +269,19 @@
     // champion
     const final = state.rounds.length ? state.rounds[total - 1][0] : null;
     $("champion").classList.toggle("hidden", !(final && final.w));
-    if (final && final.w) $("championName").textContent = nameOf(final.w);
+    if (final && final.w) {
+      $("championName").textContent = nameOf(final.w);
+      const pod = $("podium"); pod.replaceChildren();
+      const add = (label, ids) => { ids = ids.filter(Boolean); if (!ids.length) return; const sp = el("span", null, label + " : "); sp.append(el("b", null, ids.map(nameOf).join(", "))); pod.append(sp); };
+      const loserOf = (m) => (m && m.w && m.a && m.b ? (m.w === m.a ? m.b : m.a) : null);
+      add("2e", [loserOf(final)]);
+      if (total >= 2) add("3e", state.rounds[total - 2].map(loserOf));
+    }
+    if (isAdmin && total) {
+      const placed = new Set(); state.rounds[0].forEach((m) => { if (m.a) placed.add(m.a); if (m.b) placed.add(m.b); });
+      const rest = state.joueurs.filter((j) => !placed.has(j.id)).map((j) => j.nom);
+      $("unplaced").textContent = rest.length ? `Pas encore placés dans le bracket : ${rest.join(", ")}` : "";
+    } else $("unplaced").textContent = "";
 
     // bandeau « match en cours »
     $("liveCard").classList.toggle("hidden", !live);
@@ -277,7 +326,7 @@
       });
       const no = el("button", "btn danger small", "✕");
       no.title = "Refuser";
-      no.addEventListener("click", async () => { await store.setInscription(ins.id, "refuse"); refreshInscriptions(); });
+      no.addEventListener("click", async () => { await store.deleteInscription(ins.id); refreshInscriptions(); });
       const info = el("span", "tags");
       const dc = discords[ins.id]; if (dc) { const d = el("span", "dc", "@" + dc); d.title = "Discord : " + dc; info.append(d); }
       const rb = rankBadge(ins.elo); if (rb) info.append(rb);
@@ -326,6 +375,7 @@
       del.addEventListener("click", () => {
         if (state.rounds.length && !confirm(`Retirer ${j.nom} ? Il disparaîtra aussi du bracket.`)) return;
         state.joueurs = state.joueurs.filter((x) => x.id !== j.id); rebuild(); commit();
+        if (typeof j.id === "string" && j.id.startsWith("i_")) store.deleteInscription(j.id.slice(2)).then(refreshInscriptions);
       });
       const dc = discordOfPlayer(j);
       const dcs = el("span", "dc", dc ? "@" + dc : ""); dcs.title = dc ? "Discord : " + dc : "";
@@ -387,6 +437,14 @@
     state.rounds.forEach((r) => r.forEach((m) => { m.w = null; m.sa = ""; m.sb = ""; })); state.live = null; rebuild(); commit();
   };
   $("btnClearBracket").onclick = () => { if (confirm("Supprimer le bracket ? Les participants sont conservés.")) { state.rounds = []; state.live = null; commit(); } };
+  $("btnNewTournament").onclick = async () => {
+    if (!confirm("Nouveau tournoi : le bracket, les participants et TOUTES les inscriptions seront effacés. Continuer ?")) return;
+    if (!confirm("Sûr ? C'est définitif.")) return;
+    const ok = await store.deleteAllInscriptions();
+    state = EMPTY(); commit();
+    await refreshInscriptions();
+    toast(ok ? "Tout est remis à zéro" : "Bracket effacé, mais pas les inscriptions");
+  };
   $("btnLogin").onclick = () => { $("loginModal").classList.remove("hidden"); $("inEmail").focus(); };
   $("btnCancelLogin").onclick = () => $("loginModal").classList.add("hidden");
   $("btnLogout").onclick = async () => { await sb.auth.signOut(); refreshAdmin(); toast("Déconnecté"); };
