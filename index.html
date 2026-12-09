@@ -156,6 +156,9 @@
   .win-btn:hover{border-color:var(--p);color:var(--p)}
   .slot.win .win-btn{background:var(--p2);border-color:var(--p2);color:#fff}
   .match.ghost{visibility:hidden}
+  .pill.reward{border-color:var(--gold);color:var(--gold);max-width:100%}
+  .pill.reward span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .champ-reward{margin-top:8px;font-size:14px;color:var(--gold);font-weight:700}
   .score-in{width:42px;padding:3px 4px;border-radius:8px;border:2px solid #3A3480;background:var(--bg);text-align:center;font-weight:700}
 
   /* ---------- admin ---------- */
@@ -224,6 +227,7 @@
         <span class="pill" id="datePill">📅 <span id="dateText">Date à venir</span></span>
         <span class="pill">👥 <span id="countText">0 joueur</span></span>
         <span class="pill" id="formatPill">⚔️ <span id="formatText">1v1 · BO3</span></span>
+        <span class="pill reward hidden" id="rewardPill">🏆 <span id="rewardText"></span></span>
       </div>
     </div>
     <div class="spacer"></div>
@@ -241,7 +245,7 @@
         <path d="M-32,4 Q0,20 32,4 Q0,42 -32,4 Z" fill="#fff" stroke="#141B33" stroke-width="3" stroke-linejoin="round"/>
       </g>
     </svg>
-    <div><small>Champion du tournoi</small><b id="championName"></b><div class="podium" id="podium"></div></div>
+    <div><small>Champion du tournoi</small><b id="championName"></b><div class="podium" id="podium"></div><div class="champ-reward hidden" id="champReward"></div></div>
   </section>
 
   <section class="card live-card hidden" id="liveCard">
@@ -259,6 +263,8 @@
         <input class="in" id="inTitle" maxlength="60" placeholder="Tournoi Brawlhalla">
         <label class="f" for="inDate">Date et heure (texte libre)</label>
         <input class="in" id="inDate" maxlength="60" placeholder="Samedi 20 décembre, 20h">
+        <label class="f" for="inReward">Récompense (texte libre, laisse vide pour ne rien afficher)</label>
+        <input class="in" id="inReward" maxlength="80" placeholder="ex : 1 mois d'abonnement Twitch + rôle Champion sur Discord">
         <label class="f">Statut</label>
         <div class="row" style="margin-top:0">
           <button class="btn" data-status="inscriptions">Inscriptions</button>

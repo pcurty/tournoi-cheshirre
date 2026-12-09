@@ -226,6 +226,9 @@
     const st = { inscriptions: ["Inscriptions", ""], en_cours: ["En cours", "live"], termine: ["Terminé", "done"] }[state.statut] || ["Inscriptions", ""];
     $("statusText").textContent = st[0]; $("statusPill").className = "pill " + st[1];
     $("dateText").textContent = state.date || "Date à venir";
+    const reward = (state.recompense || "").trim();
+    $("rewardPill").classList.toggle("hidden", !reward); $("rewardText").textContent = reward; $("rewardPill").title = reward ? "Récompense : " + reward : "";
+    $("champReward").classList.toggle("hidden", !reward); $("champReward").textContent = reward ? "🏆 Remporte : " + reward : "";
     const n = state.joueurs.length;
     const team = isTeam(), nbEq = team ? entrants().length : 0;
     $("countText").textContent = n + (n > 1 ? " joueurs" : " joueur") + (team && nbEq ? ` · ${nbEq} équipe${nbEq > 1 ? "s" : ""}` : "");
@@ -529,6 +532,7 @@
     if (onlyList && $("editList").contains(document.activeElement)) return;
     if (document.activeElement !== $("inTitle")) $("inTitle").value = state.titre || "";
     if (document.activeElement !== $("inDate")) $("inDate").value = state.date || "";
+    if (document.activeElement !== $("inReward")) $("inReward").value = state.recompense || "";
     document.querySelectorAll("[data-status]").forEach((b) => b.classList.toggle("primary", b.dataset.status === state.statut));
     document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("primary", b.dataset.mode === (state.mode || "1v1")));
     document.querySelectorAll("[data-bo]").forEach((b) => b.classList.toggle("primary", +b.dataset.bo === +(state.bo || 1)));
@@ -595,6 +599,7 @@
   $("inNewPlayer").addEventListener("keydown", (e) => { if (e.key === "Enter") addPlayer(); });
   $("inTitle").addEventListener("change", (e) => { state.titre = e.target.value.trim() || "Tournoi Brawlhalla"; commit(); });
   $("inDate").addEventListener("change", (e) => { state.date = e.target.value.trim(); commit(); });
+  $("inReward").addEventListener("change", (e) => { state.recompense = e.target.value.trim().slice(0, 80); commit(); });
   document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => {
     if (b.dataset.mode === (state.mode || "1v1")) return;
     if ((state.rounds.length || (state.equipes || []).length) && !confirm("Changer de mode défait les équipes et supprime le bracket (les joueurs restent). Continuer ?")) return;
