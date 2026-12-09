@@ -20,7 +20,19 @@
     background:radial-gradient(ellipse 80% 60% at 20% 0%,#2C2A78 0%,#17143F 45%,#0D0A24 100%) fixed;}
   body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.5;
     background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'><g fill='%23FFFFFF' fill-opacity='0.04'><path transform='translate(40,64) scale(0.9)' d='M0,-32 C-6,-25 -9,-22 -6,-19 C-4,-17 -1,-18 0,-20 C1,-18 4,-17 6,-19 C9,-22 6,-25 0,-32 Z M-1.5,-20 L-3,-15 L3,-15 L1.5,-20 Z'/><path transform='translate(120,144) scale(0.9)' d='M0,-32 C-6,-25 -9,-22 -6,-19 C-4,-17 -1,-18 0,-20 C1,-18 4,-17 6,-19 C9,-22 6,-25 0,-32 Z M-1.5,-20 L-3,-15 L3,-15 L1.5,-20 Z'/></g></svg>");}
-  main{position:relative;max-width:1400px;margin:0 auto;padding:28px 24px 60px}
+  /* ---------- fond animé ---------- */
+  body::before{animation:drift 60s linear infinite}
+  @keyframes drift{to{background-position:160px -320px}}
+  .bg{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+  .bg-cat{position:absolute;left:50%;top:52%;width:min(92vh,86vw);height:auto;transform:translate(-50%,-50%);opacity:.12;filter:drop-shadow(0 0 60px rgba(185,140,255,.5));animation:catFloat 10s ease-in-out infinite}
+  .bg-cat .eyes{transform-box:fill-box;transform-origin:center;animation:blink 7s infinite}
+  @keyframes catFloat{0%,100%{transform:translate(-50%,-50%) rotate(0)}50%{transform:translate(-50%,calc(-50% - 18px)) rotate(-2deg)}}
+  @keyframes blink{0%,94%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+  .suit{position:absolute;bottom:-70px;opacity:0;animation:rise linear infinite}
+  .suit svg{display:block;width:100%;height:100%}
+  @keyframes rise{0%{transform:translateY(0) rotate(0);opacity:0}12%,88%{opacity:var(--o)}100%{transform:translateY(-118vh) rotate(var(--r));opacity:0}}
+  @media (prefers-reduced-motion:reduce){body::before,.bg-cat,.bg-cat .eyes{animation:none}.suit{display:none}}
+  main{position:relative;z-index:1;max-width:1400px;margin:0 auto;padding:28px 24px 60px}
   button,input,textarea{font:inherit;color:inherit}
   .hidden{display:none!important}
 
@@ -55,7 +67,20 @@
 
   /* ---------- participants ---------- */
   .players{display:grid;grid-template-columns:repeat(auto-fill,minmax(275px,1fr));gap:10px}
-  .player{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:rgba(13,10,36,.55);border:2px solid #2B2670;font-weight:500}
+  .player{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:rgba(13,10,36,.55);border:2px solid #2B2670;font-weight:500;transition:transform .25s cubic-bezier(.3,1.6,.5,1),box-shadow .25s,border-color .25s,background .25s}
+  .player:hover{transform:translateY(-4px) scale(1.02);box-shadow:0 10px 26px rgba(138,92,246,.35);border-color:var(--p);background:rgba(44,42,120,.55)}
+  .player:hover .n{animation:pop .5s}
+  .player:hover .elo{animation:pop .5s .08s}
+  .player:hover .teamtag{animation:wiggle .5s}
+  .player:hover .pn{color:#fff}
+  .rank{position:relative;overflow:hidden}
+  .player:hover .rank::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 25%,rgba(255,255,255,.55) 50%,transparent 75%);animation:sweep .7s ease-out}
+  @keyframes pop{40%{transform:scale(1.25)}}
+  @keyframes wiggle{25%{transform:rotate(-10deg)}75%{transform:rotate(10deg)}}
+  @keyframes sweep{from{transform:translateX(-110%)}to{transform:translateX(110%)}}
+  .slot{transition:background .25s,box-shadow .25s}
+  .slot.hl{background:rgba(185,140,255,.28)!important;box-shadow:inset 3px 0 0 var(--p)}
+  .slot.hl .name{color:#fff!important}
   .player .n{width:28px;height:28px;flex:none;border-radius:8px;background:var(--p3);display:grid;place-items:center;font-size:13px;font-weight:700}
   .player .pn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .player.out{opacity:.45}
@@ -65,7 +90,8 @@
   .empty{color:var(--muted)}
 
   /* ---------- bracket ---------- */
-  .bracket-wrap{overflow-x:auto;padding-bottom:6px}
+  .bracket-wrap{overflow-x:auto;padding-bottom:6px;scrollbar-width:none}
+  .bracket-wrap::-webkit-scrollbar{display:none}
   .bracket{display:flex;gap:34px;min-width:max-content}
   .round{display:flex;flex-direction:column;min-width:220px}
   .round h3{font-size:13px;letter-spacing:2.5px;text-transform:uppercase;color:var(--muted);text-align:center;margin-bottom:20px;font-weight:700}
@@ -169,25 +195,28 @@
 
   /* ---------- mode OBS (?obs=1) : juste le bracket, fond transparent ---------- */
   body.obs{background:transparent}
-  body.obs::before, body.obs header, body.obs #participants, body.obs #liveCard, body.obs footer, body.obs .admin-only, body.obs .demo, body.obs #signupCard, body.obs #signupClosed{display:none!important}
+  body.obs::before, body.obs .bg, body.obs header, body.obs #participants, body.obs #liveCard, body.obs footer, body.obs .admin-only, body.obs .demo, body.obs #signupCard, body.obs #signupClosed{display:none!important}
   body.obs section.card{background:rgba(13,10,36,.82)}
 </style>
 </head>
 <body>
-<div id="demoBar" class="demo hidden">MODE DÉMO : rien n'est en ligne, les changements restent dans ce navigateur. Configure Supabase pour publier le tournoi (voir LISEZ-MOI).</div>
-<main>
-  <header>
-    <svg class="cat" viewBox="-51 -62 102 102" aria-hidden="true">
+<div class="bg" aria-hidden="true">
+  <svg class="bg-cat" viewBox="-51 -62 102 102" aria-hidden="true">
       <path d="M-40,-18 L-34,-58 L-10,-36 Z" fill="#33457D" stroke="#141B33" stroke-width="3" stroke-linejoin="round"/>
       <path d="M40,-18 L34,-58 L10,-36 Z" fill="#33457D" stroke="#141B33" stroke-width="3" stroke-linejoin="round"/>
       <ellipse cx="0" cy="0" rx="44" ry="38" fill="#33457D" stroke="#141B33" stroke-width="3"/>
       <path d="M-32,-27 L-30,-49 L-17,-35 Z" fill="#F2A65A"/><path d="M32,-27 L30,-49 L17,-35 Z" fill="#F2A65A"/>
       <path d="M0,-32 C-6,-25 -9,-22 -6,-19 C-4,-17 -1,-18 0,-20 C1,-18 4,-17 6,-19 C9,-22 6,-25 0,-32 Z M-1.5,-20 L-3,-15 L3,-15 L1.5,-20 Z" fill="#F2A65A"/>
-      <ellipse cx="-17" cy="-8" rx="8" ry="9" fill="#F5C542"/><ellipse cx="-17" cy="-8" rx="2" ry="7" fill="#141B33"/>
-      <ellipse cx="17" cy="-8" rx="8" ry="9" fill="#F5C542"/><ellipse cx="17" cy="-8" rx="2" ry="7" fill="#141B33"/>
+      <ellipse cx="-17" cy="-8" rx="8" ry="9" fill="#F5C542"/><g class="eyes"><ellipse cx="-17" cy="-8" rx="2" ry="7" fill="#141B33"/>
+      <ellipse cx="17" cy="-8" rx="8" ry="9" fill="#F5C542"/><ellipse cx="17" cy="-8" rx="2" ry="7" fill="#141B33"/></g>
       <path d="M-32,4 Q0,20 32,4 Q0,42 -32,4 Z" fill="#fff" stroke="#141B33" stroke-width="3" stroke-linejoin="round"/>
       <path d="M-16,10.5 L-16,18 M0,12.5 L0,22.5 M16,10.5 L16,18" stroke="#141B33" stroke-width="2.2"/>
     </svg>
+  <div class="suits" id="suits"></div>
+</div>
+<div id="demoBar" class="demo hidden">MODE DÉMO : rien n'est en ligne, les changements restent dans ce navigateur. Configure Supabase pour publier le tournoi (voir LISEZ-MOI).</div>
+<main>
+  <header>
     <div class="titles">
       <h1 id="title">Tournoi <span>Brawlhalla</span></h1>
       <div class="meta">

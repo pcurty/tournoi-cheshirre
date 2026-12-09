@@ -1,5 +1,12 @@
 'use strict';
 (() => {
+  // version du site (ajoutée par le déploiement : app.js?v=xxxx) : sert à recharger les pages ouvertes après une mise à jour
+  const APP_V = (() => { try { return new URL(document.currentScript.src).searchParams.get("v"); } catch { return null; } })();
+  function checkVersion(s) {
+    if (!APP_V || !s || !s.appv || s.appv === APP_V) return false;
+    try { if (sessionStorage.getItem("cheshirre_reload") === s.appv) return false; sessionStorage.setItem("cheshirre_reload", s.appv); } catch { return false; }
+    location.reload(); return true;
+  }
   // ---------- outils ----------
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
@@ -204,7 +211,7 @@
   }
 
   // ---------- affichage ----------
-  const nameOf = (id) => (entrantOf(id) || {}).nom || "";
+  const nameOf = (id) => (entrantOf(id) || {}).nom || "—";
   function roundName(r, total) {
     const fromEnd = total - 1 - r;
     return ["Finale", "Demi-finales", "Quarts de finale", "Huitièmes", "16es de finale", "32es de finale"][fromEnd] || `Tour ${r + 1}`;
@@ -254,7 +261,7 @@
         }
         [["a", "sa"], ["b", "sb"]].forEach(([side, sk]) => {
           const pid = m[side];
-          const s = el("div", "slot");
+          const s = el("div", "slot"); if (pid) s.dataset.id = pid;
           const isBye = !pid && (r === 0 || !!(state.rounds[r - 1][2 * i + (side === "a" ? 0 : 1)] || {}).dead);
           if (isBye) s.classList.add("bye"); else if (!pid) s.classList.add("tbd");
           if (pid && m.w) s.classList.add(m.w === pid ? "win" : "lose");
@@ -349,6 +356,7 @@
     [...state.joueurs].sort((x, y) => (+y.elo || 0) - (+x.elo || 0)).forEach((j, k) => {
       const tm = teamOfPlayer[j.id];
       const d = playerCard(k + 1, j.nom, j.elo);
+      d.dataset.hl = team ? (tm ? tm.t.id : "") : j.id;
       if (team) {
         if (tm) { d.classList.add("picked"); d.querySelector(".tags").prepend(el("span", "teamtag", "É" + (tm.k + 1))); if (out.has(tm.t.id)) d.classList.add("out"); }
       } else {
@@ -367,6 +375,7 @@
         const d = playerCard(k + 1, "Équipe " + (k + 1), t.elo, t.complete ? t.membres.map((j) => j.nom).join(" & ") : `${t.membres.map((j) => j.nom).join(" & ")} + … (${t.membres.length}/${teamSize()})`);
         d.querySelector(".membres").classList.add("wrap");
         if (!t.complete) d.classList.add("forming");
+        d.dataset.hl = t.id;
         if (out.has(t.id)) d.classList.add("out");
         if (isAdmin && t.complete && placementActive() && placed.has(t.id)) d.classList.add("placed");
         if (isAdmin && t.complete) { d.classList.add("clickable"); d.title = "Clique pour placer l'équipe dans le bracket"; d.addEventListener("click", () => placeEntrant(t.id)); }
@@ -557,7 +566,7 @@
   }
 
   let saving = Promise.resolve();
-  function commit() { render(); const snap = JSON.parse(JSON.stringify(state)); saving = saving.then(() => store.save(snap)); }
+  function commit() { if (APP_V) state.appv = APP_V; render(); const snap = JSON.parse(JSON.stringify(state)); saving = saving.then(() => store.save(snap)); }
 
   // ---------- connexion ----------
   async function refreshAdmin() {
@@ -637,15 +646,51 @@
     toast(isAdmin ? "Connecté en admin" : "Ce compte n'est pas admin du tournoi");
   });
 
+  // ---------- survol d'un participant : il s'allume dans le bracket ----------
+  const clearHl = () => document.querySelectorAll("#bracket .slot.hl").forEach((x) => x.classList.remove("hl"));
+  $("participants").addEventListener("mouseover", (e) => {
+    const c = e.target.closest(".player"); clearHl();
+    if (c && c.dataset.hl) document.querySelectorAll("#bracket .slot").forEach((x) => { if (x.dataset.id === c.dataset.hl) x.classList.add("hl"); });
+  });
+  $("participants").addEventListener("mouseleave", clearHl);
+
+  // ---------- fond : symboles de cartes qui montent doucement ----------
+  (function suits() {
+    const box = $("suits"); if (!box || document.body.classList.contains("obs")) return;
+    const NS = "http://www.w3.org/2000/svg";
+    const shapes = [
+      ["-10 -33 20 19", '<path d="M0,-32 C-6,-25 -9,-22 -6,-19 C-4,-17 -1,-18 0,-20 C1,-18 4,-17 6,-19 C9,-22 6,-25 0,-32 Z M-1.5,-20 L-3,-15 L3,-15 L1.5,-20 Z"/>'],
+      ["-12 -14 24 21", '<path d="M0,6 C-9,-1 -12,-6 -9,-10 C-6,-13 -2,-12 0,-8 C2,-12 6,-13 9,-10 C12,-6 9,-1 0,6 Z"/>'],
+      ["-10 -13 20 26", '<path d="M0,-12 L9,0 L0,12 L-9,0 Z"/>'],
+      ["-10 -11 20 22", '<circle cx="0" cy="-6" r="4.5"/><circle cx="-5" cy="1" r="4.5"/><circle cx="5" cy="1" r="4.5"/><path d="M-1.5,1 L-3,10 L3,10 L1.5,1 Z"/>']
+    ];
+    const colors = ["#B98CFF", "#8A5CF6", "#F2A65A", "#FFFFFF"];
+    const n = window.innerWidth < 700 ? 12 : 22;
+    for (let k = 0; k < n; k++) {
+      const [vb, inner] = shapes[k % shapes.length];
+      const sp = el("span", "suit");
+      const size = 14 + Math.random() * 30, dur = 22 + Math.random() * 26;
+      sp.style.left = (Math.random() * 100).toFixed(1) + "%";
+      sp.style.width = sp.style.height = size.toFixed(0) + "px";
+      sp.style.animationDuration = dur.toFixed(1) + "s";
+      sp.style.animationDelay = (-Math.random() * dur).toFixed(1) + "s";
+      sp.style.setProperty("--o", (0.06 + Math.random() * 0.12).toFixed(2));
+      sp.style.setProperty("--r", ((Math.random() < 0.5 ? -1 : 1) * (90 + Math.random() * 270)).toFixed(0) + "deg");
+      const svg = document.createElementNS(NS, "svg"); svg.setAttribute("viewBox", vb); svg.setAttribute("fill", colors[k % colors.length]);
+      svg.innerHTML = inner;   // formes fixes écrites ici, aucune donnée externe
+      sp.append(svg); box.append(sp);
+    }
+  })();
+
   // ---------- démarrage ----------
   (async () => {
     $("demoBar").classList.toggle("hidden", !DEMO || document.body.classList.contains("obs"));
-    const s = await store.load(); if (s) state = Object.assign(EMPTY(), s);
+    const s = await store.load(); if (checkVersion(s)) return; if (s) state = Object.assign(EMPTY(), s);
     await refreshAdmin();
     await refreshInscriptions();
     store.subscribeInscriptions(refreshInscriptions);
     store.subscribe((s2) => {
-      if (!s2) return;
+      if (!s2 || checkVersion(s2)) return;
       state = Object.assign(EMPTY(), s2);
       render();
     });
